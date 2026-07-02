@@ -22,3 +22,19 @@ include Hashable.S with type t := t
 val of_int : int -> t
 
 val to_int : t -> int
+
+(** A source of fresh client order IDs for a single client. Each bot keeps
+    one generator and pulls a new ID for every order it submits, giving it a
+    predictable, collision-free namespace it can later use to cancel.
+
+    IDs are handed out sequentially from [0]; a fresh generator is
+    independent of every other, matching the per-participant scoping of {!t}. *)
+module Generator : sig
+  type order_id := t
+  type t [@@deriving sexp_of]
+
+  val create : unit -> t
+
+  (** Return the next unused ID and advance the generator. *)
+  val next : t -> order_id
+end
