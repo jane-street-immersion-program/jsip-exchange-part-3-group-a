@@ -67,13 +67,16 @@ val engine : t -> Matching_engine.t
       in [create], so IDs within a test are [1, 2, 3, ...]. Override
       explicitly to test specific IDs (e.g., duplicates).
 
-    Participant is supplied at submission time (see [submit] below),
-    defaulting to Alice. *)
+    The request carries a [participant] (defaulting to Alice); it is
+    overwritten by the authenticated participant at submission time (see
+    [submit] below), so it only matters for tests that inspect the raw
+    request. *)
 
 val buy
   :  price_cents:int
   -> ?size:int
   -> ?symbol:Symbol.t
+  -> ?participant:Participant.t
   -> ?time_in_force:Time_in_force.t
   -> ?client_order_id:Client_order_id.t
   -> unit
@@ -83,6 +86,7 @@ val sell
   :  price_cents:int
   -> ?size:int
   -> ?symbol:Symbol.t
+  -> ?participant:Participant.t
   -> ?time_in_force:Time_in_force.t
   -> ?client_order_id:Client_order_id.t
   -> unit
