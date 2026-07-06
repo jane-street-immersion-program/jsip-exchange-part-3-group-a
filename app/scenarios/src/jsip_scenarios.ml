@@ -6,6 +6,7 @@ module Earnings_shock = Earnings_shock
 module Flash_crash = Flash_crash
 module Spam_storm = Spam_storm
 module Momentum_day = Momentum_day
+module Pump_and_dump = Pump_and_dump
 
 let all : (module Scenario.S) list =
   [ (module Calm_day)
@@ -14,6 +15,7 @@ let all : (module Scenario.S) list =
   ; (module Flash_crash)
   ; (module Spam_storm)
   ; (module Momentum_day)
+  ; (module Pump_and_dump)
   ]
 ;;
 

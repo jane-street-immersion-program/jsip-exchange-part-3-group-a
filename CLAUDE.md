@@ -131,6 +131,17 @@ introduce alternatives without a reason.
 - The shared test infrastructure is in `lib/test_harness/` — constants
   (`alice`, `bob`, `aapl`), order builders (`buy`, `sell`), and printers.
   Use them instead of building from scratch.
+- **Bot tests: always use `Bot_harness`**
+  (`app/bots/test/bot_harness.ml`). When writing tests for a new bot, or
+  for new behavior of an existing bot, build on the harness — never
+  hand-wire a `Bot_runtime` with mock `submit`/`cancel` inside a test
+  file. It provides `make_recording_bot` (runtime with recording
+  submit/cancel), fixtures (`aapl`, `alice`, `oracle_config`),
+  `feed_fixed_bbo` + `is_marketable` (fixed two-sided market at
+  149.90/150.10), `print_submitted`, and `day_ioc_mix`. It's made for
+  opening: each `test_<bot>.ml` does `open Bot_harness`. See
+  `test_spammer.ml` for the pattern. If the harness is missing something
+  a new test needs, extend the harness rather than working around it.
 - When updating expect output, run `dune runtest --auto-promote` — but
   **read the diff first**. A surprising diff is a real signal.
 
@@ -365,7 +376,8 @@ based on the comment and surrounding code."
   still `failwith`; the building blocks are
   `Jsip_scenario_runner.Scenario_config.t` and `Bot_spec.t`.)
 - **"Write tests for X"** — prefer adding to existing `test_X.ml` over
-  creating new files. Use `Jsip_test_harness` helpers. Don't write tests
+  creating new files. Use `Jsip_test_harness` helpers; for bot tests,
+  always build on `Bot_harness` (see Testing above). Don't write tests
   that reimplement the code under test inside the test body — that's a
   tautological test and proves nothing.
 - **"Plan how to do X"** — if the change touches more than one file,
