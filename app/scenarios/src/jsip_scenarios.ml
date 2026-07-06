@@ -4,6 +4,7 @@ module Calm_day = Calm_day
 module Active_day = Active_day
 module Earnings_shock = Earnings_shock
 module Flash_crash = Flash_crash
+module Quote_stuff = Quote_stuff
 module Slow_consumer = Slow_consumer
 
 let all : (module Scenario.S) list =
@@ -11,6 +12,7 @@ let all : (module Scenario.S) list =
   ; (module Active_day)
   ; (module Earnings_shock)
   ; (module Flash_crash)
+  ; (module Quote_stuff)
   ; (module Slow_consumer)
   ]
 ;;
