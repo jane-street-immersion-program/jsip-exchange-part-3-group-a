@@ -1,7 +1,8 @@
-(*_ Top-level module for the [jsip_bots] library. Re-exports each bot so that
-    [open Jsip_bots] brings them into scope, matching the pattern in
-    {!Jsip_types}. *)
+(** Student-written trading bots. This is the library's explicit main module,
+    so each concrete bot must be re-exported here to be visible to callers. *)
+open! Core
 
+module Book_filler_sadat = Book_filler_sadat
 module Bot_random = Bot_random
 module Cancel_storm = Cancel_storm
 module Robyn_market_maker_bot = Robyn_market_maker_bot
