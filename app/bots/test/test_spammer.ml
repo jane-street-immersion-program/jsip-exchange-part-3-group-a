@@ -3,6 +3,7 @@
 open! Core
 open! Async
 open Jsip_types
+open Jsip_bot_runtime
 open! Jsip_bots
 open Bot_harness
 

@@ -5,7 +5,7 @@ module Fundamental_oracle = Jsip_fundamental.Fundamental_oracle
 module Spammer = Jsip_bots.Spammer
 module Noise_trader = Jsip_bots.Noise_trader_hansel
 module Momentum_trader = Jsip_bots.Momentum_trader_hansel
-module Market_maker_bot = Jsip_market_maker.Market_maker_bot_hansel
+module Market_maker_bot = Jsip_bots.Market_maker_bot_hansel
 
 (* A single-symbol market with four participants, arranged to show a
    pump-and-dump extracting money from a price-chaser:
