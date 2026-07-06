@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1783352882232,
+  "lastUpdate": 1783360721138,
   "repoUrl": "https://github.com/jane-street-immersion-program/jsip-exchange-part-3-group-a",
   "entries": {
     "Order book benchmark": [
@@ -595,6 +595,155 @@ window.BENCHMARK_DATA = {
           {
             "name": "find_match_alloc (n=100)",
             "value": 58.52700519090937,
+            "unit": "ns"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "64043453+wuad391@users.noreply.github.com",
+            "name": "wuad391",
+            "username": "wuad391"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "478e03dd000e6340f3f4d6daf459be54ef408d2b",
+          "message": "Merge pull request #7 from jane-street-immersion-program/lijia/slow_consumer\n\nLijia added slow consumer bot, Sadat reviewed.",
+          "timestamp": "2026-07-06T13:54:02-04:00",
+          "tree_id": "00d9a37a6980978bc7909bbc38e0256e825db049",
+          "url": "https://github.com/jane-street-immersion-program/jsip-exchange-part-3-group-a/commit/478e03dd000e6340f3f4d6daf459be54ef408d2b"
+        },
+        "date": 1783360720851,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "find_match (n=10)",
+            "value": 46.40304747473737,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match (n=50)",
+            "value": 48.48215853453798,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match (n=100)",
+            "value": 49.99522311323508,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match (n=500)",
+            "value": 54.14288609679625,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_miss (n=10)",
+            "value": 46.51529947549766,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_miss (n=50)",
+            "value": 48.30972192316259,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_miss (n=100)",
+            "value": 50.33766312726646,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_miss (n=500)",
+            "value": 54.919901906209816,
+            "unit": "ns"
+          },
+          {
+            "name": "best_bid_offer (n=10)",
+            "value": 140.45847620215986,
+            "unit": "ns"
+          },
+          {
+            "name": "best_bid_offer (n=50)",
+            "value": 590.4183453173865,
+            "unit": "ns"
+          },
+          {
+            "name": "best_bid_offer (n=100)",
+            "value": 1144.94091094238,
+            "unit": "ns"
+          },
+          {
+            "name": "best_bid_offer (n=500)",
+            "value": 5614.081787766312,
+            "unit": "ns"
+          },
+          {
+            "name": "add+remove (n=100)",
+            "value": 363.6796244929074,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_cross (n=10)",
+            "value": 113.57820389028382,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_cross (n=50)",
+            "value": 120.9101525673174,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_cross (n=100)",
+            "value": 116.3014135236565,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_cross (n=500)",
+            "value": 120.25224812707359,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_miss (n=10)",
+            "value": 59.520725008563495,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_miss (n=50)",
+            "value": 59.4184859332064,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_miss (n=100)",
+            "value": 59.41730736087282,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_miss (n=500)",
+            "value": 59.40090613020159,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_sweep_10_levels",
+            "value": 7328.2742239894005,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_sweep_50_levels",
+            "value": 67823.54534450614,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_sweep_100_levels",
+            "value": 199621.05361650942,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_alloc (n=100)",
+            "value": 51.235993701631834,
             "unit": "ns"
           }
         ]
