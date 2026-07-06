@@ -80,16 +80,17 @@ let print_submitted (submitted : Order.Request.t list ref) =
 ;;
 
 (* Print a submitted ladder sorted by side then price rather than in
-   submission order. A market maker seeds its two-sided ladder with a parallel
-   [Deferred.List.iter] over levels, so the order the buys and sells land in
-   [submitted] is unspecified; sorting makes the quoted ladder deterministic
-   and readable (all bids low-to-high, then all asks low-to-high). *)
+   submission order. A market maker seeds its two-sided ladder with a
+   parallel [Deferred.List.iter] over levels, so the order the buys and sells
+   land in [submitted] is unspecified; sorting makes the quoted ladder
+   deterministic and readable (all bids low-to-high, then all asks
+   low-to-high). *)
 let print_ladder (submitted : Order.Request.t list ref) =
   !submitted
   |> List.sort ~compare:(fun (a : Order.Request.t) (b : Order.Request.t) ->
-       [%compare: Side.t * int]
-         (a.side, Price.to_int_cents a.price)
-         (b.side, Price.to_int_cents b.price))
+    [%compare: Side.t * int]
+      (a.side, Price.to_int_cents a.price)
+      (b.side, Price.to_int_cents b.price))
   |> print_requests
 ;;
 
