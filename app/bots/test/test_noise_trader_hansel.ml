@@ -3,14 +3,8 @@
 open! Core
 open! Async
 open Jsip_types
-open Jsip_bot_runtime
 open! Jsip_bots
 open Bot_harness
-
-let run_ticks (config : Noise_trader_hansel.Config.t) ctx ~ticks =
-  Deferred.List.iter ~how:`Sequential (List.init ticks ~f:Fn.id) ~f:(fun _ ->
-    Noise_trader_hansel.on_tick config ctx)
-;;
 
 let%expect_test "noise trader submits a randomized ladder" =
   let config =
@@ -25,9 +19,7 @@ let%expect_test "noise trader submits a randomized ladder" =
     make_recording_bot (module Noise_trader_hansel) config ()
   in
   let%bind () = feed_fixed_bbo bot in
-  let%bind () =
-    run_ticks config (Bot_runtime.For_testing.context_of bot) ~ticks:15
-  in
+  let%bind () = drive_ticks bot ~ticks:15 in
   print_submitted submitted;
   [%expect
     {|
@@ -68,9 +60,7 @@ let%expect_test "distributions look right over many ticks" =
   in
   let%bind () = feed_fixed_bbo bot in
   let ticks = 400 in
-  let%bind () =
-    run_ticks config (Bot_runtime.For_testing.context_of bot) ~ticks
-  in
+  let%bind () = drive_ticks bot ~ticks in
   let requests = List.rev !submitted in
   let total = List.length requests in
   let buys = List.count requests ~f:(fun r -> Side.equal r.side Buy) in
@@ -116,9 +106,7 @@ let%expect_test "tick_chance gates whether any order is sent" =
     make_recording_bot (module Noise_trader_hansel) config ()
   in
   let%bind () = feed_fixed_bbo bot in
-  let%bind () =
-    run_ticks config (Bot_runtime.For_testing.context_of bot) ~ticks:50
-  in
+  let%bind () = drive_ticks bot ~ticks:50 in
   printf "orders sent with tick_chance 0.0: %d\n" (List.length !submitted);
   [%expect {| orders sent with tick_chance 0.0: 0 |}];
   return ()

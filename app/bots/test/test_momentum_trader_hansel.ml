@@ -1,8 +1,8 @@
 (** Expect tests for {!Jsip_bots.Momentum_trader_hansel}.
 
     Each test builds a fresh config (fresh ring and position), feeds events
-    via [feed_event], and drives [on_tick] directly -- [Bot_runtime.start]'s
-    clock loop never returns, so it is unusable here. *)
+    via [feed_events] / [feed_event], and drives ticks via [drive_ticks] --
+    [Bot_runtime.start]'s clock loop never returns, so it is unusable here. *)
 
 open! Core
 open! Async
@@ -31,14 +31,7 @@ let trade ?(symbol = aapl) price_cents =
 ;;
 
 let feed_trades bot price_cents_list =
-  Deferred.List.iter ~how:`Sequential price_cents_list ~f:(fun p ->
-    Bot_runtime.feed_event bot (trade p))
-;;
-
-let tick config bot =
-  Momentum_trader_hansel.on_tick
-    config
-    (Bot_runtime.For_testing.context_of bot)
+  feed_events bot (List.map price_cents_list ~f:trade)
 ;;
 
 (* A fill between alice (the bot under test) and bob. [alice_is_aggressor]
@@ -69,7 +62,7 @@ let%expect_test "momentum: does nothing until the window is full" =
     make_recording_bot (module Momentum_trader_hansel) config ()
   in
   let%bind () = feed_trades bot [ 15000; 15010 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| |}];
   return ()
@@ -81,7 +74,7 @@ let%expect_test "momentum: rising prices trigger a buy" =
     make_recording_bot (module Momentum_trader_hansel) config ()
   in
   let%bind () = feed_trades bot [ 15000; 15004; 15010 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| BUY AAPL 10@$150.11 IOC |}];
   return ()
@@ -93,7 +86,7 @@ let%expect_test "momentum: falling prices trigger a sell" =
     make_recording_bot (module Momentum_trader_hansel) config ()
   in
   let%bind () = feed_trades bot [ 15010; 15004; 15000 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| SELL AAPL 10@$149.99 IOC |}];
   return ()
@@ -105,7 +98,7 @@ let%expect_test "momentum: a signal below the threshold does nothing" =
     make_recording_bot (module Momentum_trader_hansel) config ()
   in
   let%bind () = feed_trades bot [ 15000; 15001; 15003 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| |}];
   return ()
@@ -117,11 +110,11 @@ let%expect_test "momentum: the signal decays as the ring rolls over" =
     make_recording_bot (module Momentum_trader_hansel) config ()
   in
   let%bind () = feed_trades bot [ 15000; 15004; 15010 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   (* Two flat prints roll the early prices out; the window is now all 15010,
      so the signal is zero and the second tick stays quiet. *)
   let%bind () = feed_trades bot [ 15010; 15010 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| BUY AAPL 10@$150.11 IOC |}];
   return ()
@@ -133,7 +126,7 @@ let%expect_test "momentum: order size is capped by max_order_size" =
     make_recording_bot (module Momentum_trader_hansel) config ()
   in
   let%bind () = feed_trades bot [ 15000; 15010; 15050 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| BUY AAPL 5@$150.51 IOC |}];
   return ()
@@ -151,7 +144,7 @@ let%expect_test "momentum: the position limit clamps and then blocks" =
       (fill_event ~aggressor_side:Buy ~alice_is_aggressor:true ~size:8)
   in
   let%bind () = feed_trades bot [ 15000; 15004; 15010 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   (* That entry fills too; the limit is now exhausted, so the same strong
      signal submits nothing more. *)
   let%bind () =
@@ -159,7 +152,7 @@ let%expect_test "momentum: the position limit clamps and then blocks" =
       bot
       (fill_event ~aggressor_side:Buy ~alice_is_aggressor:true ~size:2)
   in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| BUY AAPL 2@$150.11 IOC |}];
   return ()
@@ -178,7 +171,7 @@ let%expect_test "momentum: a fill where we rested also updates position" =
       (fill_event ~aggressor_side:Buy ~alice_is_aggressor:false ~size:8)
   in
   let%bind () = feed_trades bot [ 15010; 15004; 15000 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| SELL AAPL 2@$149.99 IOC |}];
   return ()
@@ -192,10 +185,7 @@ let%expect_test "momentum: the cooldown skips ticks after an entry" =
   (* No further trades arrive, so the window (and signal) stay the same
      across all four ticks: entry, two cooldown skips, entry again. *)
   let%bind () = feed_trades bot [ 15000; 15004; 15010 ] in
-  let%bind () = tick config bot in
-  let%bind () = tick config bot in
-  let%bind () = tick config bot in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:4 in
   print_submitted submitted;
   [%expect {|
     BUY AAPL 10@$150.11 IOC
@@ -210,16 +200,17 @@ let%expect_test "momentum: trades in other symbols never enter the window" =
     make_recording_bot (module Momentum_trader_hansel) config ()
   in
   let%bind () =
-    Deferred.List.iter ~how:`Sequential [ 20000; 20010; 20020 ] ~f:(fun p ->
-      Bot_runtime.feed_event bot (trade ~symbol:goog p))
+    feed_events
+      bot
+      (List.map [ 20000; 20010; 20020 ] ~f:(trade ~symbol:goog))
   in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_trades bot [ 15000; 15004 ] in
   let%bind () = Bot_runtime.feed_event bot (trade ~symbol:goog 20030) in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   (* Only now does a third AAPL print complete the window. *)
   let%bind () = feed_trades bot [ 15010 ] in
-  let%bind () = tick config bot in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   [%expect {| BUY AAPL 10@$150.11 IOC |}];
   return ()
