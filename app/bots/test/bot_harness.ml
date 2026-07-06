@@ -10,17 +10,26 @@ open Jsip_fundamental
 open Jsip_bot_runtime
 
 let aapl = Symbol.of_string "AAPL"
+let msft = Symbol.of_string "MSFT"
 let alice = Participant.of_string "Alice"
 
-let oracle_config ~initial_price_cents =
+(* A zero-volatility, zero-mean-reversion oracle so [Context.fundamental]
+   returns a constant per symbol — the price a bot reads is then fully
+   determined by [initial_price_cents], which keeps price assertions
+   deterministic. [aapl] is always present at [initial_price_cents];
+   [extra_symbol_prices] registers additional symbols (with their own
+   starting prices) for tests that exercise multi-symbol routing. *)
+let oracle_config ~initial_price_cents ~extra_symbol_prices =
+  let entry (symbol, initial_price_cents) =
+    ( symbol
+    , { Fundamental_oracle.Config.initial_price_cents
+      ; volatility_cents_per_sec = 0.0
+      ; mean_reversion_strength = 0.0
+      ; tick_interval = Time_ns.Span.of_sec 1.0
+      } )
+  in
   Symbol.Map.of_alist_exn
-    [ ( aapl
-      , { Fundamental_oracle.Config.initial_price_cents
-        ; volatility_cents_per_sec = 0.0
-        ; mean_reversion_strength = 0.0
-        ; tick_interval = Time_ns.Span.of_sec 1.0
-        } )
-    ]
+    (List.map ((aapl, initial_price_cents) :: extra_symbol_prices) ~f:entry)
 ;;
 
 (* Build a runtime around a bot module with a mock submit/cancel that records
@@ -30,6 +39,7 @@ let make_recording_bot
   (bot_module : (module Bot_runtime.Bot with type Config.t = cfg))
   (config : cfg)
   ?(initial_price_cents = 15000)
+  ?(extra_symbol_prices = [])
   ()
   =
   let submitted = ref [] in
@@ -43,7 +53,9 @@ let make_recording_bot
     return (Ok ())
   in
   let oracle =
-    Fundamental_oracle.create (oracle_config ~initial_price_cents) ~seed:42
+    Fundamental_oracle.create
+      (oracle_config ~initial_price_cents ~extra_symbol_prices)
+      ~seed:42
   in
   let bot =
     Bot_runtime.create
@@ -71,6 +83,23 @@ let print_submitted (submitted : Order.Request.t list ref) =
       req.time_in_force)
 ;;
 
+(* Like {!print_submitted} but also shows the client order id and symbol, for
+   tests that care about id progression across ticks or per-symbol routing. *)
+let print_orders (submitted : Order.Request.t list ref) =
+  List.iter (List.rev !submitted) ~f:(fun (req : Order.Request.t) ->
+    printf
+      !"cid=%{Client_order_id} %{Side} %{Symbol} %d@%{Price#dollar} \
+        %{Time_in_force}\n"
+      req.client_order_id
+      req.side
+      req.symbol
+      (Size.to_int req.size)
+      req.price
+      req.time_in_force)
+;;
+
+(* A fixed two-sided market to prime a bot's BBO cache before we tick it, so
+   its price choices react to a book rather than only the fundamental. *)
 let best_bid_cents = 14990
 let best_ask_cents = 15010
 
