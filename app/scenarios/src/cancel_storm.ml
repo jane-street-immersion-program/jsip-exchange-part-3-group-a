@@ -34,9 +34,9 @@ let oracle_config : Jsip_fundamental.Fundamental_oracle.Config.t =
    fill against for the marketable fraction. *)
 let market_maker_spec =
   Bot_spec.T
-    { bot = (module Jsip_market_maker.Market_maker_bot)
+    { bot = (module Jsip_bots.Robyn_market_maker_bot)
     ; config =
-        Jsip_market_maker.Market_maker_bot.create_config
+        Jsip_bots.Robyn_market_maker_bot.create_config
           ()
           ~size_per_level:200
           ~num_levels:5
@@ -53,9 +53,9 @@ let market_maker_spec =
 (* A noise trader adds organic churn so the storm is not the only activity. *)
 let noise_trader_spec =
   Bot_spec.T
-    { bot = (module Jsip_bots.Noise_trader)
+    { bot = (module Jsip_bots.Robyn_noise_trader)
     ; config =
-        Jsip_bots.Noise_trader.create_config
+        Jsip_bots.Robyn_noise_trader.create_config
           ~symbols
           ~avg_size:100
           ~tick_chance:0.7

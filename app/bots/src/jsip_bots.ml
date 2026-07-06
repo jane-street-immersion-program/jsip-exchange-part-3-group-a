@@ -1,1 +1,8 @@
-(*_ Intentionally left blank *)
+(*_ Top-level module for the [jsip_bots] library. Re-exports each bot so that
+    [open Jsip_bots] brings them into scope, matching the pattern in
+    {!Jsip_types}. *)
+
+module Bot_random = Bot_random
+module Cancel_storm = Cancel_storm
+module Robyn_market_maker_bot = Robyn_market_maker_bot
+module Robyn_noise_trader = Robyn_noise_trader

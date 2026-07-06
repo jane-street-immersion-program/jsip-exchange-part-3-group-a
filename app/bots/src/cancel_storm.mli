@@ -9,8 +9,8 @@
     entry per cycle. The bot keeps no resting book and reacts to no events;
     all it does is churn.
 
-    Unlike a {!Jsip_bots.Noise_trader}, whose orders are meant to trade, the
-    storm's orders exist only to be cancelled. A configurable
+    Unlike a {!Jsip_bots.Robyn_noise_trader}, whose orders are meant to
+    trade, the storm's orders exist only to be cancelled. A configurable
     [pct_marketable] fraction are priced to cross the spread (so some fill
     before the cancel races them, exercising the fill and cancel-reject
     paths); the rest are priced to rest and are cancelled while resting.
@@ -29,10 +29,10 @@ module Context = Bot_runtime.Context
 
 module Config : sig
   (** Tuning knobs for the storm, plus the client-order-id counter it bumps
-      each cycle. The counter lives here because the {!Bot_runtime.Bot}
-      callbacks only receive a [Config.t] and a [Context.t], and each
-      instance needs its own monotonic id source. Build one with
-      {!create_config}. *)
+      each cycle. The counter lives here because the
+      {!Jsip_bot_runtime.Bot_runtime.Bot} callbacks only receive a [Config.t]
+      and a [Context.t], and each instance needs its own monotonic id source.
+      Build one with {!create_config}. *)
   type t [@@deriving sexp_of]
 end
 

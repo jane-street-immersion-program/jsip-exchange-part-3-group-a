@@ -5,7 +5,6 @@ open! Async
 open Jsip_types
 open Jsip_fundamental
 open Jsip_bot_runtime
-open Jsip_market_maker
 open! Jsip_bots
 
 let aapl = Symbol.of_string "AAPL"
@@ -56,7 +55,7 @@ let oracle_config ~initial_price_cents =
 
 (* .............. Bot creation ............................. *)
 let default_config () =
-  Market_maker_bot.create_config
+  Robyn_market_maker_bot.create_config
     ~testing:true
     ()
     ~size_per_level:100
@@ -80,7 +79,7 @@ let make_market_maker_bot ~participant_name =
   in
   let bot =
     Bot_runtime.create
-      (module Market_maker_bot)
+      (module Robyn_market_maker_bot)
       (default_config ())
       ~participant:(Participant.of_string participant_name)
       ~oracle:
@@ -173,9 +172,9 @@ let%expect_test "make_recording_bot wires up a runnable bot" =
       bot
       (Order_accept
          { order_id = Order_id.For_testing.of_int 1
+         ; participant = alice
          ; request =
              { symbol = aapl
-             ; participant = alice
              ; side = Buy
              ; price = Price.of_int_cents 15000
              ; size = Size.of_int 10
@@ -377,9 +376,9 @@ let%expect_test "order reject removes the order from the book" =
   let%bind () = Bot_runtime.For_testing.manual_start bot in
   let reject_bid_1 : Exchange_event.t =
     Order_reject
-      { request =
+      { participant = market_maker
+      ; request =
           { symbol = aapl
-          ; participant = market_maker
           ; side = Buy
           ; price = Price.of_int_cents 14950
           ; size = Size.of_int 100
@@ -493,7 +492,7 @@ let%expect_test "BBO for an unconfigured symbol is ignored" =
 (* ---------------------------------------------------------------- *)
 
 let noise_config ?(tick_chance = 1.0) () =
-  Noise_trader.create_config
+  Robyn_noise_trader.create_config
     ~symbols:[ aapl ]
     ~avg_size:100
     ~tick_chance
@@ -515,33 +514,33 @@ let%expect_test "noise trader prices off the fundamental when the book is \
                  empty"
   =
   let bot, submitted, _cancelled =
-    make_recording_bot (module Noise_trader) (noise_config ()) ()
+    make_recording_bot (module Robyn_noise_trader) (noise_config ()) ()
   in
   let%bind () = Bot_runtime.For_testing.manual_start bot in
   let%bind () = drive_ticks bot ~count:20 in
   print_submitted submitted;
   [%expect
     {|
-    SELL AAPL 104@$150.05 DAY
-    BUY AAPL 113@$149.99 IOC
-    BUY AAPL 82@$149.96 IOC
-    BUY AAPL 79@$149.98 IOC
-    BUY AAPL 95@$149.96 IOC
-    SELL AAPL 96@$150.01 IOC
-    SELL AAPL 118@$149.99 IOC
-    BUY AAPL 86@$150.03 IOC
-    SELL AAPL 118@$150.01 IOC
-    BUY AAPL 89@$149.98 IOC
-    SELL AAPL 84@$149.95 DAY
-    SELL AAPL 92@$150.02 IOC
-    BUY AAPL 124@$150.01 IOC
-    SELL AAPL 92@$150.04 DAY
-    SELL AAPL 85@$150.02 IOC
-    BUY AAPL 91@$150.01 IOC
-    BUY AAPL 98@$149.97 IOC
-    SELL AAPL 101@$149.96 DAY
-    SELL AAPL 111@$150.04 IOC
-    BUY AAPL 78@$149.96 DAY
+    BUY AAPL 104@$149.95 DAY
+    SELL AAPL 113@$149.99 DAY
+    SELL AAPL 82@$149.96 IOC
+    SELL AAPL 79@$150.02 DAY
+    SELL AAPL 95@$149.96 DAY
+    BUY AAPL 96@$149.99 DAY
+    BUY AAPL 118@$149.99 IOC
+    SELL AAPL 86@$150.03 IOC
+    BUY AAPL 118@$150.01 DAY
+    SELL AAPL 89@$149.98 DAY
+    BUY AAPL 84@$150.05 IOC
+    BUY AAPL 92@$150.02 IOC
+    SELL AAPL 124@$149.99 IOC
+    BUY AAPL 92@$149.96 DAY
+    BUY AAPL 85@$149.98 DAY
+    SELL AAPL 91@$149.99 DAY
+    SELL AAPL 98@$150.03 DAY
+    BUY AAPL 101@$150.04 DAY
+    BUY AAPL 111@$149.96 DAY
+    SELL AAPL 78@$150.04 IOC
     |}];
   return ()
 ;;
@@ -553,7 +552,7 @@ let%expect_test "noise trader prices marketable and resting orders off the \
                  cached BBO"
   =
   let bot, submitted, _cancelled =
-    make_recording_bot (module Noise_trader) (noise_config ()) ()
+    make_recording_bot (module Robyn_noise_trader) (noise_config ()) ()
   in
   let%bind () = Bot_runtime.For_testing.manual_start bot in
   let%bind () = Bot_runtime.feed_event bot bbo_event in
@@ -561,26 +560,26 @@ let%expect_test "noise trader prices marketable and resting orders off the \
   print_submitted submitted;
   [%expect
     {|
-    SELL AAPL 104@$150.15 DAY
-    BUY AAPL 113@$149.89 IOC
-    BUY AAPL 82@$149.86 IOC
-    BUY AAPL 79@$149.88 IOC
-    BUY AAPL 95@$149.86 IOC
-    SELL AAPL 96@$150.11 IOC
-    SELL AAPL 118@$149.89 IOC
-    BUY AAPL 86@$150.13 IOC
-    SELL AAPL 118@$150.11 IOC
-    BUY AAPL 89@$149.88 IOC
-    SELL AAPL 84@$149.85 DAY
-    SELL AAPL 92@$150.12 IOC
-    BUY AAPL 124@$150.11 IOC
-    SELL AAPL 92@$150.14 DAY
-    SELL AAPL 85@$150.12 IOC
-    BUY AAPL 91@$150.11 IOC
-    BUY AAPL 98@$149.87 IOC
-    SELL AAPL 101@$149.86 DAY
-    SELL AAPL 111@$150.14 IOC
-    BUY AAPL 78@$149.86 DAY
+    BUY AAPL 104@$149.85 DAY
+    SELL AAPL 113@$149.89 DAY
+    SELL AAPL 82@$149.86 IOC
+    SELL AAPL 79@$150.12 DAY
+    SELL AAPL 95@$149.86 DAY
+    BUY AAPL 96@$149.89 DAY
+    BUY AAPL 118@$149.89 IOC
+    SELL AAPL 86@$150.13 IOC
+    BUY AAPL 118@$150.11 DAY
+    SELL AAPL 89@$149.88 DAY
+    BUY AAPL 84@$150.15 IOC
+    BUY AAPL 92@$150.12 IOC
+    SELL AAPL 124@$149.89 IOC
+    BUY AAPL 92@$149.86 DAY
+    BUY AAPL 85@$149.88 DAY
+    SELL AAPL 91@$149.89 DAY
+    SELL AAPL 98@$150.13 DAY
+    BUY AAPL 101@$150.14 DAY
+    BUY AAPL 111@$149.86 DAY
+    SELL AAPL 78@$150.14 IOC
     |}];
   return ()
 ;;
@@ -590,7 +589,7 @@ let%expect_test "noise trader prices marketable and resting orders off the \
 let%expect_test "tick_chance of 0.0 keeps the noise trader silent" =
   let bot, submitted, _cancelled =
     make_recording_bot
-      (module Noise_trader)
+      (module Robyn_noise_trader)
       (noise_config ~tick_chance:0.0 ())
       ()
   in
@@ -706,9 +705,9 @@ let%expect_test "make_recording_bot wires up a runnable bot" =
       bot
       (Order_accept
          { order_id = Order_id.For_testing.of_int 1
+         ; participant = alice
          ; request =
              { symbol = aapl
-             ; participant = alice
              ; side = Buy
              ; price = Price.of_int_cents 15000
              ; size = Size.of_int 10
