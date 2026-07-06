@@ -6,3 +6,6 @@ module Bot_random = Bot_random
 module Cancel_storm = Cancel_storm
 module Robyn_market_maker_bot = Robyn_market_maker_bot
 module Robyn_noise_trader = Robyn_noise_trader
+module Momentum_trader_hansel = Momentum_trader_hansel
+module Noise_trader_hansel = Noise_trader_hansel
+module Spammer = Spammer

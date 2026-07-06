@@ -121,11 +121,15 @@ let reject ~participant ~request ~reason =
 ;;
 
 let submit t ~participant (request : Order.Request.t) =
+  (* Identity is server-authoritative: overwrite whatever participant the
+     client put in the request with the one established at login, so a client
+     cannot submit under someone else's name. *)
+  let request = { request with participant } in
   match Map.find t.books request.symbol with
   | None -> reject ~participant ~request ~reason:"unknown symbol"
   | Some book ->
     let order_id = Order_id.Generator.next t.order_id_gen in
-    let order = Order.create request ~order_id ~participant in
+    let order = Order.create request ~order_id in
     (match
        try_reserve_client_order_id
          t

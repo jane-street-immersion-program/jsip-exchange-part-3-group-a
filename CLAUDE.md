@@ -305,7 +305,19 @@ it does, don't re-implement — show the student where it lives.
 - `login_rpc`, session registry, per-session pipes, `session_feed_rpc`,
   `cancel_order_rpc`; client-supplied `client_order_id`s.
 - Dynamic market maker with per-symbol inventory tracking.
-- Market maker ported to the `Bot_runtime.Bot` interface.
+- Market maker ported to the `Bot_runtime.Bot` interface — **but not in the
+  stock `app/market_maker/src/market_maker.ml`, which is still only
+  `seed_book` over a raw RPC connection.** The `Bot`-interface version lives
+  in per-student personal modules named
+  `app/market_maker/src/market_maker_bot_<name>.{ml,mli}` (each satisfies
+  `Jsip_bot_runtime.Bot_runtime.Bot`). Multiple coexist because students
+  merge their own branches in: expect `market_maker_bot_hansel`,
+  `market_maker_bot_sadata`, `market_maker_bot_lijia`, and
+  `market_maker_bot_robyn`. When adding a new bot for a student, use the
+  `_<name>` suffix and give it an `.mli`. This same per-student naming
+  applies to other bots too (e.g. `app/bots/src/noise_trader_hansel.{ml,mli}`).
+  Always verify these "already done" claims against the actual code on the
+  current branch — they drift as branches merge.
 
 ### What students _may not_ have done yet
 

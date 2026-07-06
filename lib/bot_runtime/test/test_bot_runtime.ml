@@ -90,6 +90,7 @@ let accepted_event : Exchange_event.t =
     ; request =
         { client_order_id = Client_order_id.of_int 1
         ; symbol = aapl
+        ; participant = alice
         ; side = Buy
         ; price = Price.of_int_cents 15000
         ; size = Size.of_int 10
@@ -124,8 +125,8 @@ let%expect_test "feed_event forwards every event verbatim to on_event" =
        (resting_participant Bob)))
      (Order_accept (order_id 1) (participant Alice)
       (request
-       ((client_order_id 1) (symbol AAPL) (side Buy) (price 15000) (size 10)
-        (time_in_force Day)))))
+       ((symbol AAPL) (participant Alice) (side Buy) (price 15000) (size 10)
+        (time_in_force Day) (client_order_id 1)))))
     |}];
   return ()
 ;;
