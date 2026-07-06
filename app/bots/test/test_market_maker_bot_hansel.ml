@@ -41,19 +41,16 @@ let make_config
    orders from accepts (not at submit time) and only cancels ids it believes
    are resting, so without this a re-quote would have nothing to cancel. *)
 let accept_all bot submitted =
-  Deferred.List.iter
-    ~how:`Sequential
-    (List.rev !submitted)
-    ~f:(fun (request : Order.Request.t) ->
-      Bot_runtime.feed_event
-        bot
-        (Order_accept
-           { order_id =
-               Order_id.For_testing.of_int
-                 (Client_order_id.to_int request.client_order_id)
-           ; participant = alice
-           ; request
-           }))
+  feed_events
+    bot
+    (List.rev_map !submitted ~f:(fun (request : Order.Request.t) ->
+       Exchange_event.Order_accept
+         { order_id =
+             Order_id.For_testing.of_int
+               (Client_order_id.to_int request.client_order_id)
+         ; participant = alice
+         ; request
+         }))
 ;;
 
 (* A book [half_width] cents to each side of $150.00, i.e. a spread of

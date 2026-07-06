@@ -59,6 +59,25 @@ let make_recording_bot
   bot, submitted, cancelled
 ;;
 
+(* Drive [bot] through [ticks] sequential [on_tick] calls, the way
+   {!Bot_runtime.start}'s clock loop would -- but synchronously, since that
+   loop never returns and so is unusable in an expect test. Every
+   clock-driven bot (noise trader, spammer, cancel storm, momentum) shares
+   this; the per-file [run_ticks] copies it replaced differed only in which
+   module's [on_tick] they named, which the runtime already closes over. *)
+let drive_ticks bot ~ticks =
+  Deferred.List.iter ~how:`Sequential (List.init ticks ~f:Fn.id) ~f:(fun _ ->
+    Bot_runtime.For_testing.manual_tick bot)
+;;
+
+(* Feed a sequence of events to [bot]'s [on_event], in order. Bots primed
+   with a run of trades, or replayed [Order_accept]s for a seeded ladder,
+   share this loop; only the events they build differ, so that stays in each
+   test. *)
+let feed_events bot events =
+  Deferred.List.iter ~how:`Sequential events ~f:(Bot_runtime.feed_event bot)
+;;
+
 (* Print a list of requests, one per line: [SIDE SYMBOL size@price tif]. The
    building block for the printers below. *)
 let print_requests (requests : Order.Request.t list) =

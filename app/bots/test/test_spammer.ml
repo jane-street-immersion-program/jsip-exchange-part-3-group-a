@@ -3,7 +3,6 @@
 open! Core
 open! Async
 open Jsip_types
-open Jsip_bot_runtime
 open! Jsip_bots
 open Bot_harness
 
@@ -31,11 +30,6 @@ let spammer_config
     ~behavior:(Spammer.Config.Resource_exhaustion params)
 ;;
 
-let run_spammer_ticks (config : Spammer.Config.t) ctx ~ticks =
-  Deferred.List.iter ~how:`Sequential (List.init ticks ~f:Fn.id) ~f:(fun _ ->
-    Spammer.on_tick config ctx)
-;;
-
 (* The core stress lever: each tick fires exactly [orders_per_burst] orders,
    so the count grows deterministically regardless of the random knobs. *)
 let%expect_test "spammer fires a full burst of orders every tick" =
@@ -53,9 +47,7 @@ let%expect_test "spammer fires a full burst of orders every tick" =
   in
   let%bind () = feed_fixed_bbo bot in
   let ticks = 4 in
-  let%bind () =
-    run_spammer_ticks config (Bot_runtime.For_testing.context_of bot) ~ticks
-  in
+  let%bind () = drive_ticks bot ~ticks in
   printf
     "orders after %d ticks of %d: %d\n"
     ticks
@@ -83,12 +75,7 @@ let%expect_test "spammer knobs at their extremes fully determine each order" =
       make_recording_bot (module Spammer) config ()
     in
     let%bind () = feed_fixed_bbo bot in
-    let%bind () =
-      run_spammer_ticks
-        config
-        (Bot_runtime.For_testing.context_of bot)
-        ~ticks:1
-    in
+    let%bind () = drive_ticks bot ~ticks:1 in
     let requests = !submitted in
     let total = List.length requests in
     let buys = List.count requests ~f:(fun r -> Side.equal r.side Buy) in
@@ -148,12 +135,7 @@ let%expect_test "spammer knob distributions match their targets" =
     make_recording_bot (module Spammer) config ()
   in
   let%bind () = feed_fixed_bbo bot in
-  let%bind () =
-    run_spammer_ticks
-      config
-      (Bot_runtime.For_testing.context_of bot)
-      ~ticks:25
-  in
+  let%bind () = drive_ticks bot ~ticks:25 in
   let requests = List.rev !submitted in
   let total = List.length requests in
   let buys = List.count requests ~f:(fun r -> Side.equal r.side Buy) in

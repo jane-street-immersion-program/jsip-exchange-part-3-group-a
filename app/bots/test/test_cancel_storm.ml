@@ -10,11 +10,6 @@ open Jsip_bot_runtime
 open! Jsip_bots
 open Bot_harness
 
-let run_ticks (config : Cancel_storm.Config.t) ctx ~ticks =
-  Deferred.List.iter ~how:`Sequential (List.init ticks ~f:Fn.id) ~f:(fun _ ->
-    Cancel_storm.on_tick config ctx)
-;;
-
 (* Is [req] priced to cross [fundamental_cents] -- a buy above it or a sell
    below it? An independent read of the price that does not reimplement
    [choose_price]; the storm prices off the fundamental, so this classifies
@@ -41,9 +36,7 @@ let%expect_test "each tick fires cycles_per_tick submit->cancel cycles \
     make_recording_bot (module Cancel_storm) config ()
   in
   let ticks = 3 in
-  let%bind () =
-    run_ticks config (Bot_runtime.For_testing.context_of bot) ~ticks
-  in
+  let%bind () = drive_ticks bot ~ticks in
   (* Both lists are newest-first; [rev_map] reads them back in the order the
      storm fired them. *)
   let submitted_ids =
@@ -94,7 +87,7 @@ let%expect_test "pct_marketable decides whether every order crosses the \
     let fundamental_cents =
       Price.to_int_cents (Bot_runtime.Context.fundamental ctx aapl)
     in
-    let%bind () = run_ticks config ctx ~ticks:1 in
+    let%bind () = drive_ticks bot ~ticks:1 in
     let crossing =
       List.count !submitted ~f:(crosses_fundamental ~fundamental_cents)
     in
@@ -127,9 +120,7 @@ let%expect_test "a short storm: submit then cancel, over and over" =
   let bot, submitted, cancelled =
     make_recording_bot (module Cancel_storm) config ()
   in
-  let%bind () =
-    run_ticks config (Bot_runtime.For_testing.context_of bot) ~ticks:1
-  in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_submitted submitted;
   printf
     "cancelled ids: %s\n"
