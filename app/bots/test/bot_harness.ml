@@ -145,7 +145,9 @@ let print_orders (submitted : Order.Request.t list ref) =
 let best_bid_cents = 14990
 let best_ask_cents = 15010
 
-let feed_fixed_bbo bot =
+(* Feed the bot a two-sided BBO at a chosen mid, so a test can move the
+   market and watch a price-reactive bot respond. *)
+let feed_bbo bot ~bid_cents ~ask_cents =
   Bot_runtime.feed_event
     bot
     (Best_bid_offer_update
@@ -153,15 +155,43 @@ let feed_fixed_bbo bot =
        ; bbo =
            { bid =
                Some
-                 { price = Price.of_int_cents best_bid_cents
+                 { price = Price.of_int_cents bid_cents
                  ; size = Size.of_int 100
                  }
            ; ask =
                Some
-                 { price = Price.of_int_cents best_ask_cents
+                 { price = Price.of_int_cents ask_cents
                  ; size = Size.of_int 100
                  }
            }
+       })
+;;
+
+(* A fixed two-sided market to prime a bot's BBO cache before we tick it, so
+   its price choices react to a book rather than only the fundamental. *)
+let feed_fixed_bbo bot =
+  feed_bbo bot ~bid_cents:best_bid_cents ~ask_cents:best_ask_cents
+;;
+
+(* Feed back a fill in which our bot ([alice]) is the aggressor on [side], so
+   a bot that tracks its own position and P&L off the fill stream advances
+   exactly as a real fill would drive it. The resting side is some other
+   participant. *)
+let feed_self_fill bot ~side ~price_cents ~size =
+  Bot_runtime.feed_event
+    bot
+    (Fill
+       { fill_id = 0
+       ; symbol = aapl
+       ; price = Price.of_int_cents price_cents
+       ; size = Size.of_int size
+       ; aggressor_order_id = Order_id.For_testing.of_int 1
+       ; aggressor_client_order_id = Client_order_id.of_int 1
+       ; aggressor_participant = alice
+       ; aggressor_side = side
+       ; resting_order_id = Order_id.For_testing.of_int 2
+       ; resting_client_order_id = Client_order_id.of_int 2
+       ; resting_participant = Participant.of_string "counterparty"
        })
 ;;
 
