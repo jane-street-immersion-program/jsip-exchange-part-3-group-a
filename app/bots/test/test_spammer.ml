@@ -185,3 +185,121 @@ let%expect_test "spammer knob distributions match their targets" =
     |}];
   return ()
 ;;
+
+let print_state (params : Spammer.Config.pump_and_dump_params) =
+  printf
+    !"phase=%{sexp:Spammer.Config.pump_and_dump_phase} position=%d \
+      realized_pnl_cents=%d\n"
+    params.phase
+    params.position
+    (params.proceeds_cents - params.cost_cents)
+;;
+
+(* The whole scheme end to end: anchor at the fixed BBO's mid, accumulate a
+   long on marketable buys, flip to distribute once the observed mid has run
+   up past [pump_target_pct], unwind into the raised market, and land [Done]
+   and flat. Fills are fed back so the position and P&L track a real run; the
+   realized P&L is positive because we buy near 150.10 and sell near 152.00. *)
+let%expect_test "pump-and-dump: accumulate, flip on price rise, then dump" =
+  let params =
+    Spammer.Config.pump_and_dump_params
+      ~target_symbol:aapl
+      ~pump_target_pct:(Percent.of_percentage 1.0)
+      ~clip_size:20
+      ~max_inventory:100
+      ~give_up_ticks:100
+      ~aggression_offset_cents:2
+      ~entry_time_in_force:Ioc
+  in
+  let config =
+    Spammer.Config.create ~symbols:[ aapl ] ~behavior:(Pump_and_dump params)
+  in
+  let bot, submitted, _cancelled =
+    make_recording_bot (module Spammer) config ()
+  in
+  let ctx = Bot_runtime.For_testing.context_of bot in
+  let tick () = Spammer.on_tick config ctx in
+  (* Anchor at mid 150.00 from the fixed BBO (bid 149.90 / ask 150.10). *)
+  let%bind () = feed_fixed_bbo bot in
+  (* Two accumulate ticks; confirm each buy clip with a fill so the long
+     grows. *)
+  let%bind () = tick () in
+  let%bind () = feed_self_fill bot ~side:Buy ~price_cents:15011 ~size:20 in
+  let%bind () = tick () in
+  let%bind () = feed_self_fill bot ~side:Buy ~price_cents:15012 ~size:20 in
+  print_state params;
+  (* The market has now run up past the 1% target (mid 152.00 >= 151.50); the
+     next tick flips to Distribute and submits nothing that tick. *)
+  let%bind () = feed_bbo bot ~bid_cents:15190 ~ask_cents:15210 in
+  let%bind () = tick () in
+  print_state params;
+  (* Distribute: sell clips until flat, feeding each sell back. *)
+  let%bind () = tick () in
+  let%bind () = feed_self_fill bot ~side:Sell ~price_cents:15200 ~size:20 in
+  let%bind () = tick () in
+  let%bind () = feed_self_fill bot ~side:Sell ~price_cents:15200 ~size:20 in
+  print_state params;
+  (* Flat now, so the next tick lands [Done]. *)
+  let%bind () = tick () in
+  print_state params;
+  print_submitted submitted;
+  [%expect
+    {|
+    phase=Accumulate position=40 realized_pnl_cents=-600460
+    phase=Distribute position=40 realized_pnl_cents=-600460
+    phase=Distribute position=0 realized_pnl_cents=7540
+    phase=Done position=0 realized_pnl_cents=7540
+    BUY AAPL 20@$150.12 IOC
+    BUY AAPL 20@$150.13 IOC
+    SELL AAPL 20@$151.88 IOC
+    SELL AAPL 20@$151.87 IOC
+    |}];
+  return ()
+;;
+
+(* When the price never rises to the target, the [give_up_ticks] budget still
+   flips the scheme to Distribute so it unwinds rather than holding forever
+   -- the honest "scheme failed" path. Here it buys into a flat market and
+   dumps back into it at a loss. *)
+let%expect_test "pump-and-dump: give_up_ticks unwinds a failed pump" =
+  let params =
+    Spammer.Config.pump_and_dump_params
+      ~target_symbol:aapl
+      ~pump_target_pct:(Percent.of_percentage 50.0)
+      ~clip_size:10
+      ~max_inventory:100
+      ~give_up_ticks:3
+      ~aggression_offset_cents:2
+      ~entry_time_in_force:Ioc
+  in
+  let config =
+    Spammer.Config.create ~symbols:[ aapl ] ~behavior:(Pump_and_dump params)
+  in
+  let bot, _submitted, _cancelled =
+    make_recording_bot (module Spammer) config ()
+  in
+  let ctx = Bot_runtime.For_testing.context_of bot in
+  let tick () = Spammer.on_tick config ctx in
+  let%bind () = feed_fixed_bbo bot in
+  (* Two buys into a flat market, then the third tick hits the give-up budget
+     and flips to Distribute without buying. *)
+  let%bind () = tick () in
+  let%bind () = feed_self_fill bot ~side:Buy ~price_cents:15011 ~size:10 in
+  let%bind () = tick () in
+  let%bind () = feed_self_fill bot ~side:Buy ~price_cents:15011 ~size:10 in
+  let%bind () = tick () in
+  print_state params;
+  (* Unwind the 20-share long at the (unchanged, weak) bid. *)
+  let%bind () = tick () in
+  let%bind () = feed_self_fill bot ~side:Sell ~price_cents:14989 ~size:10 in
+  let%bind () = tick () in
+  let%bind () = feed_self_fill bot ~side:Sell ~price_cents:14989 ~size:10 in
+  let%bind () = tick () in
+  print_state params;
+  [%expect
+    {|
+    phase=Distribute position=20 realized_pnl_cents=-300220
+    phase=Done position=0 realized_pnl_cents=-440
+    |}];
+  return ()
+;;
