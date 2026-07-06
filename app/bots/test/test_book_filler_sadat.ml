@@ -1,4 +1,4 @@
-(** Expect tests for {!Jsip_bots.Book_filler}. *)
+(** Expect tests for {!Jsip_bots.Book_filler_sadat}. *)
 
 open! Core
 open! Async
@@ -12,7 +12,7 @@ open Bot_harness
    pairs march onto new price levels; sides alternate so both halves of the
    book grow. *)
 let%expect_test "book_filler floods non-marketable resting Day orders" =
-  let config : Book_filler.Config.t =
+  let config : Book_filler_sadat.Config.t =
     { symbols = [ aapl ]
     ; orders_per_tick = 6
     ; order_size = 1
@@ -23,13 +23,13 @@ let%expect_test "book_filler floods non-marketable resting Day orders" =
   in
   let bot, submitted, _cancelled =
     make_recording_bot
-      (module Book_filler)
+      (module Book_filler_sadat)
       config
       ~initial_price_cents:15000
       ()
   in
   let context = Bot_runtime.For_testing.context_of bot in
-  let%bind () = Book_filler.on_tick config context in
+  let%bind () = Book_filler_sadat.on_tick config context in
   print_orders submitted;
   [%expect
     {|
@@ -48,7 +48,7 @@ let%expect_test "book_filler floods non-marketable resting Day orders" =
    in a row must never mint the same id. The fundamental is pinned, so prices
    repeat tick to tick while the ids do not. *)
 let%expect_test "book_filler advances client_order_id across ticks" =
-  let config : Book_filler.Config.t =
+  let config : Book_filler_sadat.Config.t =
     { symbols = [ aapl ]
     ; orders_per_tick = 3
     ; order_size = 1
@@ -58,11 +58,11 @@ let%expect_test "book_filler advances client_order_id across ticks" =
     }
   in
   let bot, submitted, _cancelled =
-    make_recording_bot (module Book_filler) config ()
+    make_recording_bot (module Book_filler_sadat) config ()
   in
   let context = Bot_runtime.For_testing.context_of bot in
-  let%bind () = Book_filler.on_tick config context in
-  let%bind () = Book_filler.on_tick config context in
+  let%bind () = Book_filler_sadat.on_tick config context in
+  let%bind () = Book_filler_sadat.on_tick config context in
   print_orders submitted;
   [%expect
     {|
@@ -82,7 +82,7 @@ let%expect_test "book_filler advances client_order_id across ticks" =
 let%expect_test "book_filler with zero level spacing stacks one level per \
                  side"
   =
-  let config : Book_filler.Config.t =
+  let config : Book_filler_sadat.Config.t =
     { symbols = [ aapl ]
     ; orders_per_tick = 6
     ; order_size = 1
@@ -92,10 +92,10 @@ let%expect_test "book_filler with zero level spacing stacks one level per \
     }
   in
   let bot, submitted, _cancelled =
-    make_recording_bot (module Book_filler) config ()
+    make_recording_bot (module Book_filler_sadat) config ()
   in
   let context = Bot_runtime.For_testing.context_of bot in
-  let%bind () = Book_filler.on_tick config context in
+  let%bind () = Book_filler_sadat.on_tick config context in
   print_orders submitted;
   [%expect
     {|
@@ -114,7 +114,7 @@ let%expect_test "book_filler with zero level spacing stacks one level per \
    climbing. A $3.00 fundamental with a $5.00 offset forces the clamp, and
    the $1.00 level spacing shows it holding across successive levels. *)
 let%expect_test "book_filler floors buy prices at one cent" =
-  let config : Book_filler.Config.t =
+  let config : Book_filler_sadat.Config.t =
     { symbols = [ aapl ]
     ; orders_per_tick = 4
     ; order_size = 1
@@ -125,13 +125,13 @@ let%expect_test "book_filler floors buy prices at one cent" =
   in
   let bot, submitted, _cancelled =
     make_recording_bot
-      (module Book_filler)
+      (module Book_filler_sadat)
       config
       ~initial_price_cents:300
       ()
   in
   let context = Bot_runtime.For_testing.context_of bot in
-  let%bind () = Book_filler.on_tick config context in
+  let%bind () = Book_filler_sadat.on_tick config context in
   print_orders submitted;
   [%expect
     {|
@@ -150,7 +150,7 @@ let%expect_test "book_filler floors buy prices at one cent" =
    the buys and MSFT all the sells; that is a consequence of these particular
    counts, not a guarantee of the bot.) *)
 let%expect_test "book_filler round-robins orders across symbols" =
-  let config : Book_filler.Config.t =
+  let config : Book_filler_sadat.Config.t =
     { symbols = [ aapl; msft ]
     ; orders_per_tick = 4
     ; order_size = 1
@@ -161,14 +161,14 @@ let%expect_test "book_filler round-robins orders across symbols" =
   in
   let bot, submitted, _cancelled =
     make_recording_bot
-      (module Book_filler)
+      (module Book_filler_sadat)
       config
       ~initial_price_cents:15000
       ~extra_symbol_prices:[ msft, 20000 ]
       ()
   in
   let context = Bot_runtime.For_testing.context_of bot in
-  let%bind () = Book_filler.on_tick config context in
+  let%bind () = Book_filler_sadat.on_tick config context in
   print_orders submitted;
   [%expect
     {|
@@ -187,7 +187,7 @@ let%expect_test "book_filler round-robins orders across symbols" =
    fundamental) — size affects only the notional resting on the book, never
    whether an order trades. *)
 let%expect_test "book_filler has order_size greater than 1" =
-  let config : Book_filler.Config.t =
+  let config : Book_filler_sadat.Config.t =
     { symbols = [ aapl ]
     ; orders_per_tick = 2
     ; order_size = 10
@@ -198,13 +198,13 @@ let%expect_test "book_filler has order_size greater than 1" =
   in
   let bot, submitted, _cancelled =
     make_recording_bot
-      (module Book_filler)
+      (module Book_filler_sadat)
       config
       ~initial_price_cents:30000
       ()
   in
   let context = Bot_runtime.For_testing.context_of bot in
-  let%bind () = Book_filler.on_tick config context in
+  let%bind () = Book_filler_sadat.on_tick config context in
   print_orders submitted;
   [%expect
     {|
@@ -219,7 +219,7 @@ let%expect_test "book_filler has order_size greater than 1" =
    Each guard — empty symbols, non-positive orders-per-tick, non-positive
    order size — should raise. *)
 let%expect_test "book_filler on_start rejects invalid configs" =
-  let base : Book_filler.Config.t =
+  let base : Book_filler_sadat.Config.t =
     { symbols = [ aapl ]
     ; orders_per_tick = 5
     ; order_size = 1
@@ -229,12 +229,12 @@ let%expect_test "book_filler on_start rejects invalid configs" =
     }
   in
   let bot, _submitted, _cancelled =
-    make_recording_bot (module Book_filler) base ()
+    make_recording_bot (module Book_filler_sadat) base ()
   in
   let context = Bot_runtime.For_testing.context_of bot in
-  let require_raises (config : Book_filler.Config.t) =
+  let require_raises (config : Book_filler_sadat.Config.t) =
     Expect_test_helpers_core.require_does_raise (fun () ->
-      Book_filler.on_start config context)
+      Book_filler_sadat.on_start config context)
   in
   require_raises { base with symbols = [] };
   [%expect {| "Book_filler: symbols must be non-empty" |}];

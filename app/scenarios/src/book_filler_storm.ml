@@ -27,7 +27,7 @@ let configure () : Scenario_config.t =
           } )
       ]
   in
-  let book_filler_config : Jsip_bots.Book_filler.Config.t =
+  let book_filler_config : Jsip_bots.Book_filler_sadat.Config.t =
     { symbols = [ symbol ]
     ; orders_per_tick = 50
     ; order_size = 1
@@ -42,7 +42,7 @@ let configure () : Scenario_config.t =
   ; news = []
   ; bots =
       [ Bot_spec.T
-          { bot = (module Jsip_bots.Book_filler)
+          { bot = (module Jsip_bots.Book_filler_sadat)
           ; config = book_filler_config
           ; participant = Participant.of_string "BookFiller"
           ; symbols = [ symbol ]
