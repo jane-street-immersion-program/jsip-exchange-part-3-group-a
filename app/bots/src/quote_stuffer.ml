@@ -60,7 +60,7 @@ let submit_one (config : Config.t) ctx ~symbol ~side ~price =
     }
   in
   match%map Bot_runtime.Context.submit ctx request with
-  | Ok () -> ()
+  | Ok () -> [%log.info "quote_stuffed"]
   | Error e -> [%log.error "quote_stuffer: submit failed" (e : Error.t)]
 ;;
 
@@ -83,6 +83,8 @@ let on_tick (config : Config.t) ctx =
          short of marketable: buy one tick below the best ask, sell one tick
          above the best bid. If either side of the BBO is empty there is
          nothing to peg to, so skip this symbol. *)
+      (* matched on both because we need both best_bid and best_ask at the
+         same time, so cannot use Option.iter or Option.map *)
       (match Bbo.price bbo Buy, Bbo.price bbo Sell with
        | None, _ | _, None -> return ()
        | Some best_bid, Some best_ask ->
