@@ -37,6 +37,8 @@ type t =
   | Subscribe of Symbol.t
 [@@deriving to_string]
 
-(** Parse a text command. Returns [Error] with a human-readable message if
-    the input is malformed. *)
-val parse : string -> t Or_error.t
+(** Parse a text command. [participant] is the caller's logged-in identity;
+    it is stamped onto the [Order.Request.t] of a [Submit] (the server still
+    re-checks it against the session, so it cannot be spoofed). Returns
+    [Error] with a human-readable message if the input is malformed. *)
+val parse : participant:Participant.t -> string -> t Or_error.t

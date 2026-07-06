@@ -2,28 +2,37 @@ open! Core
 
 module Request = struct
   type t =
-    { client_order_id : Client_order_id.t
-    ; symbol : Symbol.t
+    { symbol : Symbol.t
+    ; participant : Participant.t
     ; side : Side.t
     ; price : Price.t
     ; size : Size.t
     ; time_in_force : Time_in_force.t
+    ; client_order_id : Client_order_id.t
     }
   [@@deriving sexp, bin_io]
 
-  let to_string { client_order_id; symbol; side; price; size; time_in_force }
+  let to_string
+    { symbol
+    ; participant
+    ; side
+    ; price
+    ; size
+    ; time_in_force
+    ; client_order_id
+    }
     =
     let price = Price.to_string_dollar price in
     let size = Size.to_int size in
     [%string
       "%{side#Side} %{client_order_id#Client_order_id} %{symbol#Symbol} \
-       %{size#Int}@%{price} %{time_in_force#Time_in_force}"]
+       %{size#Int}@%{price} %{time_in_force#Time_in_force} as \
+       %{participant#Participant}"]
   ;;
 end
 
 type t =
   { order_id : Order_id.t
-  ; client_order_id : Client_order_id.t
   ; symbol : Symbol.t
   ; participant : Participant.t
   ; side : Side.t
@@ -31,12 +40,12 @@ type t =
   ; size : Size.t
   ; mutable remaining_size : Size.t
   ; time_in_force : Time_in_force.t
+  ; client_order_id : Client_order_id.t
   }
 [@@deriving sexp_of, equal, compare]
 
 let to_string
   ({ order_id
-   ; client_order_id
    ; symbol = _
    ; participant
    ; side = _
@@ -44,36 +53,36 @@ let to_string
    ; size = _
    ; remaining_size
    ; time_in_force = _
+   ; client_order_id = _
    } :
     t)
   =
   let price = Price.to_string_dollar price in
   let size = Size.to_int remaining_size in
   [%string
-    "%{price} x%{size#Int} (server_id=%{order_id#Order_id}, \
-     client_id=%{client_order_id#Client_order_id}, \
+    "%{price} x%{size#Int} (id=%{order_id#Order_id}, \
      %{participant#Participant})"]
 ;;
 
-let create (req : Request.t) ~order_id ~participant =
+let create (req : Request.t) ~order_id =
   if Size.( <= ) req.size Size.zero
   then
     raise_s
       [%message "Order.create: size must be positive" (req.size : Size.t)];
   { order_id
-  ; client_order_id = req.client_order_id
   ; symbol = req.symbol
-  ; participant
+  ; participant = req.participant
   ; side = req.side
   ; price = req.price
   ; size = req.size
   ; remaining_size = req.size
   ; time_in_force = req.time_in_force
+  ; client_order_id = req.client_order_id
   }
 ;;
 
-let order_id t = t.order_id
 let client_order_id t = t.client_order_id
+let order_id t = t.order_id
 let symbol t = t.symbol
 let participant t = t.participant
 let side t = t.side

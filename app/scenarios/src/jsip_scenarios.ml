@@ -4,12 +4,16 @@ module Calm_day = Calm_day
 module Active_day = Active_day
 module Earnings_shock = Earnings_shock
 module Flash_crash = Flash_crash
+module Spam_storm = Spam_storm
+module Momentum_day = Momentum_day
 
 let all : (module Scenario.S) list =
   [ (module Calm_day)
   ; (module Active_day)
   ; (module Earnings_shock)
   ; (module Flash_crash)
+  ; (module Spam_storm)
+  ; (module Momentum_day)
   ]
 ;;
 
