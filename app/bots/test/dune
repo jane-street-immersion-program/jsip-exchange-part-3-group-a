@@ -8,6 +8,7 @@
   jsip_bots
   core
   async
+  expect_test_helpers_core
   expect_test_helpers_async)
  (preprocess
   (pps ppx_jane)))
