@@ -178,6 +178,7 @@ let seed_book
               Bot_runtime.Context.submit
                 context
                 ({ symbol
+                 ; participant = Context.participant context
                  ; side = Buy
                  ; price =
                      Price.of_int_cents (skewed_fair_value_cents - offset)
@@ -190,6 +191,7 @@ let seed_book
               Bot_runtime.Context.submit
                 context
                 ({ symbol
+                 ; participant = Context.participant context
                  ; side = Sell
                  ; price =
                      Price.of_int_cents (skewed_fair_value_cents + offset)

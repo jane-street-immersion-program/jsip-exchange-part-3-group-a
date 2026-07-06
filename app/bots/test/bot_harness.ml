@@ -59,9 +59,10 @@ let make_recording_bot
   bot, submitted, cancelled
 ;;
 
-let print_submitted (submitted : Order.Request.t list ref) =
-  let recent = List.rev !submitted in
-  List.iter recent ~f:(fun req ->
+(* Print a list of requests, one per line: [SIDE SYMBOL size@price tif]. The
+   building block for the printers below. *)
+let print_requests (requests : Order.Request.t list) =
+  List.iter requests ~f:(fun req ->
     printf
       !"%{Side} %{Symbol} %d@%{Price#dollar} %{Time_in_force}\n"
       req.side
@@ -69,6 +70,27 @@ let print_submitted (submitted : Order.Request.t list ref) =
       (Size.to_int req.size)
       req.price
       req.time_in_force)
+;;
+
+(* Print what a bot submitted, oldest first -- the order it fired the orders.
+   Right for one-order-per-tick strategies where submission order is the
+   signal (noise trader, momentum trader, spammer bursts). *)
+let print_submitted (submitted : Order.Request.t list ref) =
+  print_requests (List.rev !submitted)
+;;
+
+(* Print a submitted ladder sorted by side then price rather than in
+   submission order. A market maker seeds its two-sided ladder with a parallel
+   [Deferred.List.iter] over levels, so the order the buys and sells land in
+   [submitted] is unspecified; sorting makes the quoted ladder deterministic
+   and readable (all bids low-to-high, then all asks low-to-high). *)
+let print_ladder (submitted : Order.Request.t list ref) =
+  !submitted
+  |> List.sort ~compare:(fun (a : Order.Request.t) (b : Order.Request.t) ->
+       [%compare: Side.t * int]
+         (a.side, Price.to_int_cents a.price)
+         (b.side, Price.to_int_cents b.price))
+  |> print_requests
 ;;
 
 (* A fixed two-sided market to prime a bot's BBO cache before we tick it, so
