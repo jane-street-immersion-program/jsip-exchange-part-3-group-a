@@ -45,10 +45,10 @@ let day_ioc_mix ~day_pct =
 (* A staircase of shocks: a run of positive steps builds a sustained uptrend,
    then a run of negative steps reverses it into a downtrend. Each step is
    larger than the momentum trader's [threshold_cents] and they arrive a few
-   seconds apart, so the trader's price window fills with a clear one-way move
-   and its signal crosses the threshold in each direction in turn -- it should
-   buy into the rise and sell into the fall. Priced in a single place so the
-   trend's shape is easy to retune. *)
+   seconds apart, so the trader's price window fills with a clear one-way
+   move and its signal crosses the threshold in each direction in turn -- it
+   should buy into the rise and sell into the fall. Priced in a single place
+   so the trend's shape is easy to retune. *)
 let trend_news =
   let step_cents = 40 in
   let step_every = Time_ns.Span.of_sec 3.0 in
@@ -102,8 +102,8 @@ let momentum_trader_spec =
 ;;
 
 (* Quotes both sides so the momentum trader's marketable [Ioc] entries always
-   have resting liquidity to hit, and so the book has a sensible spread as the
-   fundamental walks with the news. *)
+   have resting liquidity to hit, and so the book has a sensible spread as
+   the fundamental walks with the news. *)
 let market_maker_spec =
   Bot_spec.T
     { bot = (module Market_maker_bot)
@@ -150,7 +150,6 @@ let configure () : Scenario_config.t =
   ; symbols = [ symbol ]
   ; oracle_config
   ; news = trend_news
-  ; bots =
-      [ momentum_trader_spec; market_maker_spec; noise_trader_spec ]
+  ; bots = [ momentum_trader_spec; market_maker_spec; noise_trader_spec ]
   }
 ;;

@@ -4,6 +4,7 @@ open Jsip_scenario_runner
 module Fundamental_oracle = Jsip_fundamental.Fundamental_oracle
 module Spammer = Jsip_bots.Spammer
 module Noise_trader = Jsip_bots.Noise_trader_hansel
+module Momentum_trader = Jsip_bots.Momentum_trader_hansel
 module Market_maker_bot = Jsip_market_maker.Market_maker_bot_hansel
 
 let name = "spam-storm"
@@ -187,11 +188,38 @@ let noise_trader_spec =
     }
 ;;
 
+(* A momentum trader adds trend-following organic flow: it reads the public
+   trade tape and chases sustained moves. Under the spammers' flood its
+   window fills with their prints, so it reacts to the artificial volatility
+   they inject -- letting us watch a strategy bot behave against a market
+   being actively attacked, not just the market maker and noise trader. *)
+let momentum_trader_spec =
+  Bot_spec.T
+    { bot = (module Momentum_trader)
+    ; config =
+        Momentum_trader.Config.create_exn
+          ~symbol
+          ~window_capacity:5
+          ~threshold_cents:15
+          ~max_order_size:25
+          ~max_position:200
+          ~cooldown_ticks:1
+          ()
+    ; participant = Participant.of_string "momentum-trader"
+    ; symbols = [ symbol ]
+    ; rng_seed = 4001
+    ; tick_interval = Time_ns.Span.of_ms 500.0
+    ; is_marketdata_consumer = true
+    }
+;;
+
 let configure () : Scenario_config.t =
   { name
   ; symbols = [ symbol ]
   ; oracle_config
   ; news = []
-  ; bots = spammer_specs @ [ market_maker_spec; noise_trader_spec ]
+  ; bots =
+      spammer_specs
+      @ [ market_maker_spec; noise_trader_spec; momentum_trader_spec ]
   }
 ;;
