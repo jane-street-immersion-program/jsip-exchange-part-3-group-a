@@ -70,19 +70,35 @@ let find t order_id =
   Map.find data key
 ;;
 
-(* NOTE: This walks the list front-to-back and returns the *first* tradable
-   order, not the best-priced one. Orders are in reverse insertion order
-   (newest first), so this matches against whatever was most recently added,
-   regardless of price. See test_matching_engine.ml for a test that
-   demonstrates why this is wrong. *)
+(* Find the resting order [incoming] should match against, if any. The
+   opposite side is keyed by [(price, order_id)], so walking it in priority
+   order -- ascending for asks, descending for bids -- visits the most
+   aggressive resting orders first.
+
+   Self-trade prevention: an order never matches against its own owner. We
+   skip the incoming participant's own resting orders and match against the
+   first order from another participant. The skipped orders stay on the book;
+   the aggressor simply trades deeper. Because deeper orders are at
+   equal-or-worse prices, once the best *other* order is not marketable,
+   nothing behind it can be either -- so a single price check on that first
+   eligible order decides the whole thing. *)
 let find_match t incoming =
   let incoming_side = Order.side incoming in
+  let incoming_participant = Order.participant incoming in
   let opposite_side = Side.flip incoming_side in
   let resting_orders = side_data t opposite_side in
+  let in_priority_order =
+    let order =
+      match opposite_side with
+      | Buy -> `Decreasing_key
+      | Sell -> `Increasing_key
+    in
+    Map.to_sequence resting_orders ~order
+  in
   let%bind.Option (best_price, _order_id), best_resting_order =
-    match opposite_side with
-    | Buy -> Map.max_elt resting_orders
-    | Sell -> Map.min_elt resting_orders
+    Sequence.find in_priority_order ~f:(fun (_key, resting) ->
+      not
+        (Participant.equal (Order.participant resting) incoming_participant))
   in
   Option.some_if
     (Price.is_marketable
