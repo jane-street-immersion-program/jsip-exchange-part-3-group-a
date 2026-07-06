@@ -3,7 +3,6 @@
 open! Core
 open! Async
 open Jsip_types
-open Jsip_bot_runtime
 open! Jsip_bots
 open Bot_harness
 
@@ -200,30 +199,28 @@ let%expect_test "pump-and-dump: accumulate, flip on price rise, then dump" =
   let bot, submitted, _cancelled =
     make_recording_bot (module Spammer) config ()
   in
-  let ctx = Bot_runtime.For_testing.context_of bot in
-  let tick () = Spammer.on_tick config ctx in
   (* Anchor at mid 150.00 from the fixed BBO (bid 149.90 / ask 150.10). *)
   let%bind () = feed_fixed_bbo bot in
   (* Two accumulate ticks; confirm each buy clip with a fill so the long
      grows. *)
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_self_fill bot ~side:Buy ~price_cents:15011 ~size:20 in
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_self_fill bot ~side:Buy ~price_cents:15012 ~size:20 in
   print_state params;
   (* The market has now run up past the 1% target (mid 152.00 >= 151.50); the
      next tick flips to Distribute and submits nothing that tick. *)
   let%bind () = feed_bbo bot ~bid_cents:15190 ~ask_cents:15210 in
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_state params;
   (* Distribute: sell clips until flat, feeding each sell back. *)
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_self_fill bot ~side:Sell ~price_cents:15200 ~size:20 in
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_self_fill bot ~side:Sell ~price_cents:15200 ~size:20 in
   print_state params;
   (* Flat now, so the next tick lands [Done]. *)
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_state params;
   print_submitted submitted;
   [%expect
@@ -261,23 +258,21 @@ let%expect_test "pump-and-dump: give_up_ticks unwinds a failed pump" =
   let bot, _submitted, _cancelled =
     make_recording_bot (module Spammer) config ()
   in
-  let ctx = Bot_runtime.For_testing.context_of bot in
-  let tick () = Spammer.on_tick config ctx in
   let%bind () = feed_fixed_bbo bot in
   (* Two buys into a flat market, then the third tick hits the give-up budget
      and flips to Distribute without buying. *)
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_self_fill bot ~side:Buy ~price_cents:15011 ~size:10 in
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_self_fill bot ~side:Buy ~price_cents:15011 ~size:10 in
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_state params;
   (* Unwind the 20-share long at the (unchanged, weak) bid. *)
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_self_fill bot ~side:Sell ~price_cents:14989 ~size:10 in
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   let%bind () = feed_self_fill bot ~side:Sell ~price_cents:14989 ~size:10 in
-  let%bind () = tick () in
+  let%bind () = drive_ticks bot ~ticks:1 in
   print_state params;
   [%expect
     {|
