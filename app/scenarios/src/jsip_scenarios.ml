@@ -7,6 +7,7 @@ module Flash_crash = Flash_crash
 module Book_filler_storm = Book_filler_storm
 module Spam_storm = Spam_storm
 module Momentum_day = Momentum_day
+module Slow_consumer = Slow_consumer
 
 let all : (module Scenario.S) list =
   [ (module Calm_day)
@@ -16,6 +17,7 @@ let all : (module Scenario.S) list =
   ; (module Book_filler_storm)
   ; (module Spam_storm)
   ; (module Momentum_day)
+  ; (module Slow_consumer)
   ]
 ;;
 
