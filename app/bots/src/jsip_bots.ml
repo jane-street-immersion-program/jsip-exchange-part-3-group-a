@@ -10,4 +10,3 @@ module Noise_trader_hansel = Noise_trader_hansel
 module Quote_stuffer = Quote_stuffer
 module Slow_consumer = Slow_consumer
 module Spammer = Spammer
-module Static_quoter = Static_quoter

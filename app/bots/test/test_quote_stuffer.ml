@@ -41,7 +41,12 @@ let%expect_test "one flood pegs a burst one tick inside each side of the BBO"
   in
   let%bind () = Quote_stuffer.on_tick config ctx in
   print_submitted submitted;
-  [%expect {| |}];
+  [%expect {|
+    BUY AAPL 1@$150.99 DAY
+    BUY AAPL 1@$150.99 DAY
+    SELL AAPL 1@$149.01 DAY
+    SELL AAPL 1@$149.01 DAY
+    |}];
   return ()
 ;;
 
@@ -73,6 +78,6 @@ let%expect_test "each stuffed order carries a distinct client_order_id" =
     List.contains_dup ids ~compare:Client_order_id.compare |> not
   in
   printf "distinct ids: %b (%d orders)\n" distinct (List.length ids);
-  [%expect {| |}];
+  [%expect {| distinct ids: true (6 orders) |}];
   return ()
 ;;

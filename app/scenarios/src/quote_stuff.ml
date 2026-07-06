@@ -5,7 +5,7 @@ open Jsip_scenario_runner
 let name = "quote-stuff"
 
 let description =
-  "One quote-stuffer floods tiny orders one tick inside a static quoter's \
+  "One quote-stuffer floods tiny orders one tick inside a market maker's \
    BBO."
 ;;
 
@@ -23,17 +23,19 @@ let oracle_config =
     ]
 ;;
 
-(* A calm liquidity source: one five-level ladder around $150.00, five cents
-   wide at the tightest, so the stuffer has a stable two-sided BBO to peg to. *)
+(* A liquidity source: a five-level ladder straddling the fundamental (pinned
+   at $150.00 by the zero-volatility oracle above), five cents wide at the
+   tightest. Unlike a static quoter it cancels and re-posts every tick, but
+   with a flat fundamental the prices don't move, so the stuffer still has a
+   steady two-sided BBO to peg to. *)
 let quoter =
   Bot_spec.T
-    { bot = (module Jsip_bots.Static_quoter)
+    { bot = (module Jsip_bots.Market_maker_bot_lijia)
     ; config =
-        Jsip_bots.Static_quoter.Config.create
+        Jsip_bots.Market_maker_bot_lijia.Config.create
           ~symbol
-          ~fair_value_cents:15000
           ~half_spread_cents:5
-          ~size_per_level:(Size.of_int 100)
+          ~size_per_level:100
           ~num_levels:5
     ; participant = Participant.of_string "Quoter"
     ; symbols = [ symbol ]

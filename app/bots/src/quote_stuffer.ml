@@ -79,19 +79,16 @@ let on_tick (config : Config.t) ctx =
           (List.init config.orders_per_burst ~f:Fn.id)
           ~f:(fun (_ : int) -> submit_one config ctx ~symbol ~side ~price)
       in
-      (* TODO(human): the quote-stuffer's whole reason for existing. Read the
-         best bid and best ask out of [bbo] with [Bbo.price bbo Buy] and
-         [Bbo.price bbo Sell] (each returns a [Price.t option] — if either
-         side is empty, there is nothing to peg to, so just [return ()]).
-         Then post one tick INSIDE the opposite quote so each order rests
-         just short of marketable:
-         - buys one tick below the best ask
-         - sells one tick above the best bid One tick is
-           [Price.of_int_cents 1] (there is no [Tick] type). Use the
-           [Price.( + )] / [Price.( - )] operators, then call
-           [burst ~side ~price] for each side and combine them. Delete the
-           two [ignore]s and the [failwith] once you're done. *)
-      ignore (bbo : Bbo.t);
-      ignore (burst : side:Side.t -> price:Price.t -> unit Deferred.t);
-      failwith "TODO(human): implement Quote_stuffer.on_tick order placement")
+      (* Peg one tick INSIDE the opposite quote so every order rests just
+         short of marketable: buy one tick below the best ask, sell one tick
+         above the best bid. If either side of the BBO is empty there is
+         nothing to peg to, so skip this symbol. *)
+      (match Bbo.price bbo Buy, Bbo.price bbo Sell with
+       | None, _ | _, None -> return ()
+       | Some best_bid, Some best_ask ->
+         let one_tick = Price.of_int_cents 1 in
+         let buy_price = Price.( - ) best_ask one_tick in
+         let sell_price = Price.( + ) best_bid one_tick in
+         let%bind () = burst ~side:Buy ~price:buy_price in
+         burst ~side:Sell ~price:sell_price))
 ;;
