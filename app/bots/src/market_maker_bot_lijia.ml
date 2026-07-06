@@ -10,10 +10,10 @@ module Config = struct
     ; size_per_level : int
     ; num_levels : int
     ; next_client_order_id : int ref
-      (* Quotes get a fresh client order id every tick, so we never reuse an
-         id that a still-in-flight cancel hasn't cleared yet. *)
+        (* Quotes get a fresh client order id every tick, so we never reuse
+           an id that a still-in-flight cancel hasn't cleared yet. *)
     ; resting : Client_order_id.t list ref
-      (* The ids we posted last tick, so we can cancel them before re-quoting. *)
+    (* The ids we posted last tick, so we can cancel them before re-quoting. *)
     }
 
   let create ~symbol ~half_spread_cents ~size_per_level ~num_levels =
@@ -45,6 +45,7 @@ let place_ladder (config : Config.t) ctx =
     let request : Order.Request.t =
       { client_order_id
       ; symbol = config.symbol
+      ; participant = Bot_runtime.Context.participant ctx
       ; side
       ; price = Price.of_int_cents price_cents
       ; size = Size.of_int config.size_per_level
@@ -63,8 +64,7 @@ let place_ladder (config : Config.t) ctx =
     (List.init config.num_levels ~f:Fn.id)
     ~f:(fun level ->
       let offset = config.half_spread_cents + level in
-      let%bind bid =
-        submit ~side:Buy ~price_cents:(fair_value_cents - offset)
+      let%bind bid = submit ~side:Buy ~price_cents:(fair_value_cents - offset)
       and ask = submit ~side:Sell ~price_cents:(fair_value_cents + offset) in
       return [ bid; ask ])
 ;;

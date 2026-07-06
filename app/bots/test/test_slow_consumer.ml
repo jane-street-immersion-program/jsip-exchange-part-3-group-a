@@ -3,12 +3,13 @@ open! Async
 open Jsip_types
 open Jsip_bot_runtime
 open! Jsip_bots
+open Bot_harness
 
 (* A synthetic BBO event for AAPL. [nonce] just nudges the prices so
    successive events differ, mimicking a market maker re-quoting. *)
 let bbo_event nonce : Exchange_event.t =
   Best_bid_offer_update
-    { symbol = Test_bots.aapl
+    { symbol = aapl
     ; bbo =
         { bid =
             Some
@@ -43,7 +44,7 @@ let%expect_test "events pile up in the feed pipe while the consumer is busy" =
     Slow_consumer.Config.create ~read_delay:(Time_ns.Span.of_day 1.0)
   in
   let bot, _submitted, _cancelled =
-    Test_bots.make_recording_bot (module Slow_consumer) config ()
+    make_recording_bot (module Slow_consumer) config ()
   in
   let ctx = Bot_runtime.For_testing.context_of bot in
   (* The runner drains the feed with [Pipe.iter feed ~f:on_event], which
@@ -70,7 +71,7 @@ let%expect_test "events pile up in the feed pipe while the consumer is busy" =
 let%expect_test "on_event advances the consumed count once it finishes" =
   let config = Slow_consumer.Config.create ~read_delay:Time_ns.Span.zero in
   let bot, _submitted, _cancelled =
-    Test_bots.make_recording_bot (module Slow_consumer) config ()
+    make_recording_bot (module Slow_consumer) config ()
   in
   let ctx = Bot_runtime.For_testing.context_of bot in
   let%bind () = Slow_consumer.on_tick config ctx in

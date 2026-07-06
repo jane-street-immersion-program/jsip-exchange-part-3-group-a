@@ -2,15 +2,16 @@ open! Core
 open Jsip_types
 open Jsip_scenario_runner
 module Fundamental_oracle = Jsip_fundamental.Fundamental_oracle
-module Market_maker_bot = Jsip_bots.Market_maker_bot
+module Market_maker_bot = Jsip_bots.Market_maker_bot_lijia
 module Slow_consumer_bot = Jsip_bots.Slow_consumer
 
 let name = "slow-consumer"
 
 let description =
-  "One symbol, a fast-quoting market maker, and one or more subscribers that \
-   read their market-data feed too slowly to keep up — so events pile up in \
-   the exchange-side buffer. Demonstrates the unbounded-buffering pathology."
+  "One symbol, a fast-quoting market maker, and one or more subscribers \
+   that read their market-data feed too slowly to keep up — so events pile \
+   up in the exchange-side buffer. Demonstrates the unbounded-buffering \
+   pathology."
 ;;
 
 let aapl = Symbol.of_string "AAPL"
