@@ -123,6 +123,8 @@ let print_ladder (submitted : Order.Request.t list ref) =
       (a.side, Price.to_int_cents a.price)
       (b.side, Price.to_int_cents b.price))
   |> print_requests
+;;
+
 (* Like {!print_submitted} but also shows the client order id and symbol, for
    tests that care about id progression across ticks or per-symbol routing. *)
 let print_orders (submitted : Order.Request.t list ref) =
