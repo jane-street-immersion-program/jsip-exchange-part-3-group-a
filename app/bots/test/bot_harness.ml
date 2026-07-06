@@ -1,11 +1,13 @@
-(** Scaffolding for bot tests. *)
+(** Shared scaffolding for the bot expect tests in this directory: a
+    recording {!Bot_runtime} harness plus fixtures (a fixed BBO, common
+    symbols and participants). Made for opening, like
+    [Jsip_test_harness.E2e_helpers] — each [test_<bot>.ml] file opens it. *)
 
 open! Core
 open! Async
 open Jsip_types
 open Jsip_fundamental
 open Jsip_bot_runtime
-open! Jsip_bots
 
 let aapl = Symbol.of_string "AAPL"
 let alice = Participant.of_string "Alice"
@@ -69,9 +71,49 @@ let print_submitted (submitted : Order.Request.t list ref) =
       req.time_in_force)
 ;;
 
+(* A fixed two-sided market to prime a bot's BBO cache before we tick it, so
+   its price choices react to a book rather than only the fundamental. *)
+let best_bid_cents = 14990
+let best_ask_cents = 15010
+
+let feed_fixed_bbo bot =
+  Bot_runtime.feed_event
+    bot
+    (Best_bid_offer_update
+       { symbol = aapl
+       ; bbo =
+           { bid =
+               Some
+                 { price = Price.of_int_cents best_bid_cents
+                 ; size = Size.of_int 100
+                 }
+           ; ask =
+               Some
+                 { price = Price.of_int_cents best_ask_cents
+                 ; size = Size.of_int 100
+                 }
+           }
+       })
+;;
+
+(* Classify a submitted order as marketable against the fixed BBO above. This
+   is an independent check on the resulting price -- it does not reimplement
+   a strategy's price-picking logic. *)
+let is_marketable (req : Order.Request.t) =
+  match req.side with
+  | Buy -> Price.( >= ) req.price (Price.of_int_cents best_ask_cents)
+  | Sell -> Price.( <= ) req.price (Price.of_int_cents best_bid_cents)
+;;
+
+(* [day_pct]% resting [Day] orders, the balance [Ioc]. *)
+let day_ioc_mix ~day_pct =
+  [ Time_in_force.Day, Percent.of_percentage day_pct
+  ; Ioc, Percent.of_percentage (100. -. day_pct)
+  ]
+;;
+
 (* Smoke test: drive the do-nothing reference bot through one event so the
-   runtest target exercises the helpers above. Replace or extend with
-   bot-specific tests as concrete strategies are added to [Jsip_bots]. *)
+   harness itself is exercised even if a bot's test file goes quiet. *)
 module Inert_bot = struct
   module Config = struct
     type t = unit
@@ -96,6 +138,7 @@ let%expect_test "make_recording_bot wires up a runnable bot" =
          ; request =
              { client_order_id = Client_order_id.of_int 1
              ; symbol = aapl
+             ; participant = alice
              ; side = Buy
              ; price = Price.of_int_cents 15000
              ; size = Size.of_int 10

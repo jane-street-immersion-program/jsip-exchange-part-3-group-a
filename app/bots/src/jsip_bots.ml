@@ -1,4 +1,7 @@
-module Market_maker_bot = Market_maker_bot
-module Quote_stuffer = Quote_stuffer
-module Slow_consumer = Slow_consumer
-module Static_quoter = Static_quoter
+(** Student-written trading bots. This is the library's explicit main module,
+    so each concrete bot must be re-exported here to be visible to callers. *)
+
+module Bot_random = Bot_random
+module Momentum_trader_hansel = Momentum_trader_hansel
+module Noise_trader_hansel = Noise_trader_hansel
+module Spammer = Spammer
