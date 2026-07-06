@@ -8,6 +8,8 @@ let does_occur rng chance =
     (Percent.to_mult chance)
 ;;
 
+let int_inclusive rng ~lo ~hi = Splittable_random.int rng ~lo ~hi
+
 let uniform_exn rng choices =
   List.nth_exn
     choices
