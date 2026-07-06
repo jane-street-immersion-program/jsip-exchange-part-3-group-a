@@ -459,7 +459,14 @@ let%expect_test "BBO update emitted when order rests on book" =
 
 let%expect_test "BBO update: reflects new best after fill" =
   let t = Harness.create () in
-  let events = Harness.submit_quiet t (Harness.sell ~price_cents:15000 ()) in
+  (* Resting order is Bob's so Alice's incoming buy can cross it -- a
+     participant never trades against its own resting order. *)
+  let events =
+    Harness.submit_quiet
+      ~participant:Harness.bob
+      t
+      (Harness.sell ~price_cents:15000 ())
+  in
   Harness.print_events ~show:show_bbo events;
   [%expect {| BBO AAPL bid=- ask=$150.00 x100 |}];
   let events = Harness.submit_quiet t (Harness.buy ~price_cents:15000 ()) in
