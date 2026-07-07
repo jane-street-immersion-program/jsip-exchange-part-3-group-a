@@ -43,6 +43,8 @@ jobs:
         run: eval $(opam env) && dune build
 
       - name: Run tests
+        env:
+          TZ: UTC
         run: eval $(opam env) && dune runtest
 
       # Runs last so build/test results are always visible even if formatting

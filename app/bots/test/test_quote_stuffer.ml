@@ -49,6 +49,11 @@ let%expect_test "one flood pegs a burst one tick inside each side of the BBO"
   return ()
 ;;
 
+(*= 2026-07-07 13:38:48.919785Z Info quote_stuffed
+    2026-07-07 13:38:48.923497Z Info quote_stuffed
+    2026-07-07 13:38:48.923512Z Info quote_stuffed
+    2026-07-07 13:38:48.923517Z Info quote_stuffed *)
+
 (* Guards the fresh-id requirement: reusing a [client_order_id] would make
    the engine reject every submit after the first. *)
 let%expect_test "each stuffed order carries a distinct client_order_id" =

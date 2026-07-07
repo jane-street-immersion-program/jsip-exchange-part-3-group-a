@@ -60,7 +60,7 @@ let submit_one (config : Config.t) ctx ~symbol ~side ~price =
     }
   in
   match%map Bot_runtime.Context.submit ctx request with
-  | Ok () -> [%log.info "quote_stuffed"]
+  | Ok () -> () (*[%log.info "quote_stuffed"]*)
   | Error e -> [%log.error "quote_stuffer: submit failed" (e : Error.t)]
 ;;
 
