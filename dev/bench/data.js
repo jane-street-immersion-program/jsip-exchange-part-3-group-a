@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1783432745472,
+  "lastUpdate": 1783433150189,
   "repoUrl": "https://github.com/jane-street-immersion-program/jsip-exchange-part-3-group-a",
   "entries": {
     "Order book benchmark": [
@@ -1340,6 +1340,155 @@ window.BENCHMARK_DATA = {
           {
             "name": "find_match_alloc (n=100)",
             "value": 49.746566428969174,
+            "unit": "ns"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "64275957+Hanny283@users.noreply.github.com",
+            "name": "Hansel Carmona",
+            "username": "Hanny283"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "48cd23c8edbd04b74e8019d3b2a3538c557e1150",
+          "message": "Merge pull request #10 from jane-street-immersion-program/lijia/quote-stuffer\n\nLijia/quote stuffer",
+          "timestamp": "2026-07-07T10:00:54-04:00",
+          "tree_id": "332e55e4592c7b82d6ddda08b4635c723925debd",
+          "url": "https://github.com/jane-street-immersion-program/jsip-exchange-part-3-group-a/commit/48cd23c8edbd04b74e8019d3b2a3538c557e1150"
+        },
+        "date": 1783433149686,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "find_match (n=10)",
+            "value": 36.5252017745966,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match (n=50)",
+            "value": 39.96702736081538,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match (n=100)",
+            "value": 42.72460766391902,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match (n=500)",
+            "value": 48.355902972518926,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_miss (n=10)",
+            "value": 36.63840689009267,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_miss (n=50)",
+            "value": 40.01745109390068,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_miss (n=100)",
+            "value": 41.91277287600257,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_miss (n=500)",
+            "value": 48.68914288259511,
+            "unit": "ns"
+          },
+          {
+            "name": "best_bid_offer (n=10)",
+            "value": 126.08701528155589,
+            "unit": "ns"
+          },
+          {
+            "name": "best_bid_offer (n=50)",
+            "value": 571.8907214202316,
+            "unit": "ns"
+          },
+          {
+            "name": "best_bid_offer (n=100)",
+            "value": 1100.8966378040209,
+            "unit": "ns"
+          },
+          {
+            "name": "best_bid_offer (n=500)",
+            "value": 5589.573464241015,
+            "unit": "ns"
+          },
+          {
+            "name": "add+remove (n=100)",
+            "value": 296.827420573229,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_cross (n=10)",
+            "value": 91.83074255808032,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_cross (n=50)",
+            "value": 97.22099033958084,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_cross (n=100)",
+            "value": 97.2489951915448,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_cross (n=500)",
+            "value": 97.08805026179863,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_miss (n=10)",
+            "value": 47.771307094693725,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_miss (n=50)",
+            "value": 46.55087005986347,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_miss (n=100)",
+            "value": 46.482433741367664,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_ioc_miss (n=500)",
+            "value": 46.57300525041551,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_sweep_10_levels",
+            "value": 6147.895787717581,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_sweep_50_levels",
+            "value": 56601.67978053641,
+            "unit": "ns"
+          },
+          {
+            "name": "submit_sweep_100_levels",
+            "value": 173936.0207523388,
+            "unit": "ns"
+          },
+          {
+            "name": "find_match_alloc (n=100)",
+            "value": 42.39712358566356,
             "unit": "ns"
           }
         ]
