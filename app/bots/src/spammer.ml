@@ -13,11 +13,13 @@ module Context = Jsip_bot_runtime.Bot_runtime.Context
    - the (unbounded) subscriber pipes every accept / BBO / trade event is
      written to.
 
-   The spammer is [Config.behavior]-driven so future pathologies can be added
-   as new variants of {!Config.behavior} plus a match arm in {!on_tick},
-   without touching the runtime wiring. Today the only behavior is
-   [Resource_exhaustion]; a future [Pump_and_dump] variant would slot in
-   alongside it, carrying its own parameter record. *)
+   The spammer is [Config.behavior]-driven so pathologies are added as new
+   variants of {!Config.behavior} plus a match arm in {!on_tick}, without
+   touching the runtime wiring. Two behaviors exist: [Resource_exhaustion] (a
+   strategy-free flood that stresses shared server resources) and
+   [Pump_and_dump] (a stateful two-phase manipulation that walks a price up
+   on marketable buys, then dumps its inventory into whoever chased the
+   move). *)
 
 module Config = struct
   type resource_exhaustion_params =
@@ -27,8 +29,8 @@ module Config = struct
            queue and floods every subscriber pipe. *)
     ; buy_chance : Percent.t
         (* Probability an order is a buy. 50% is balanced; skewing it leans
-           on one side of the book (a crude directional-pressure knob and a
-           stepping stone toward a future pump-and-dump behavior). *)
+           on one side of the book (a crude directional-pressure knob,
+           distinct from the dedicated [Pump_and_dump] behavior below). *)
     ; marketable_chance : Percent.t
         (* Probability an order crosses the spread and trades immediately
            (generating fills, and therefore extra session and trade-report
@@ -44,7 +46,86 @@ module Config = struct
        the burst spreads across many price levels. *)
     }
 
-  type behavior = Resource_exhaustion of resource_exhaustion_params
+  (* Phases of a pump-and-dump. State advances
+     [Accumulate -> Distribute -> Done] and never moves backward. *)
+  type pump_and_dump_phase =
+    | Accumulate (* buying, to walk the price up *)
+    | Distribute (* dumping the accumulated inventory *)
+    | Done (* flat; the scheme has run its course *)
+  [@@deriving sexp_of]
+
+  type pump_and_dump_params =
+    { target_symbol : Symbol.t
+        (* The single symbol to manipulate. Concentrating every clip on one
+           symbol is what moves its price; spreading across many would dilute
+           the impact to nothing. *)
+    ; pump_target_pct : Percent.t
+        (* Flip from [Accumulate] to [Distribute] once the observed mid has
+           risen this far above [anchor_cents]. The success trigger, derived
+           purely from observed prices -- never the fundamental oracle, so
+           the bot exits on the same information a real manipulator would
+           have. *)
+    ; clip_size : int
+        (* Shares taken per tick. The push-rate lever: a bigger clip walks
+           the book faster and moves price harder, but is more conspicuous. *)
+    ; max_inventory : int
+        (* Cap on the accumulated long. Not a flip trigger: it clamps
+           per-tick buying so the position never runs away if the price won't
+           rise. *)
+    ; give_up_ticks : int
+        (* If still accumulating after this many ticks (the price never
+           reached [pump_target_pct]), flip to [Distribute] and unwind
+           anyway. The honest "the scheme failed" path, so the bot never
+           holds forever. *)
+    ; aggression_offset_cents : int
+        (* How far past the opposite touch each clip is priced, so it
+           reliably crosses and trades rather than resting at the touch. *)
+    ; entry_time_in_force : Time_in_force.t
+        (* Time-in-force of every clip. [Ioc] keeps clips clean -- they trade
+           what they can immediately and leave no resting exposure behind. *)
+    ; mutable phase : pump_and_dump_phase
+    ; mutable position : int
+        (* Signed shares held; long while accumulating. *)
+    ; mutable cost_cents : int (* Running notional paid while buying. *)
+    ; mutable proceeds_cents : int
+        (* Running notional taken while selling. *)
+    ; mutable anchor_cents : int option
+        (* Reference price, captured from the first observed two-sided BBO
+           mid; [None] until we have seen one. *)
+    ; mutable ticks_in_phase : int (* Ticks spent in the current phase. *)
+    }
+
+  (* Build a [pump_and_dump_params] from its knobs, seeding the mutable state
+     to a fresh run ([Accumulate], flat, no anchor yet). Callers set the
+     knobs and never have to know the initial bookkeeping. *)
+  let pump_and_dump_params
+    ~target_symbol
+    ~pump_target_pct
+    ~clip_size
+    ~max_inventory
+    ~give_up_ticks
+    ~aggression_offset_cents
+    ~entry_time_in_force
+    =
+    { target_symbol
+    ; pump_target_pct
+    ; clip_size
+    ; max_inventory
+    ; give_up_ticks
+    ; aggression_offset_cents
+    ; entry_time_in_force
+    ; phase = Accumulate
+    ; position = 0
+    ; cost_cents = 0
+    ; proceeds_cents = 0
+    ; anchor_cents = None
+    ; ticks_in_phase = 0
+    }
+  ;;
+
+  type behavior =
+    | Resource_exhaustion of resource_exhaustion_params
+    | Pump_and_dump of pump_and_dump_params
 
   type t =
     { symbols : Symbol.t list
@@ -168,20 +249,165 @@ let resource_exhaustion_burst
         (Context.submit context (random_request config context params rng)))
 ;;
 
+(* Mid of a two-sided BBO in integer cents, or [None] if either side is
+   empty. Anchors the scheme and measures how far price has moved -- all from
+   observed market data, never the oracle. *)
+let observed_mid_of_bbo bbo =
+  let%bind.Option bid = Bbo.price bbo Side.Buy in
+  let%map.Option ask = Bbo.price bbo Side.Sell in
+  (Price.to_int_cents bid + Price.to_int_cents ask) / 2
+;;
+
+let observed_mid (config : Config.t) symbol =
+  let%bind.Option bbo = Hashtbl.find config.bbo_cache symbol in
+  observed_mid_of_bbo bbo
+;;
+
+(* Send one marketable clip: a single order of [size] shares priced to cross
+   the opposite touch (via {!choose_price} with [~marketable:true]) so it
+   trades immediately rather than resting. A buy lifts the offer during
+   [Accumulate]; a sell hits the bid during [Distribute]. *)
+let submit_clip
+  (config : Config.t)
+  context
+  (params : Config.pump_and_dump_params)
+  ~side
+  ~size
+  =
+  let rng = Context.random context in
+  let price =
+    choose_price
+      config
+      context
+      params.target_symbol
+      ~side
+      ~marketable:true
+      ~jitter_cents:params.aggression_offset_cents
+      rng
+  in
+  let request : Order.Request.t =
+    { client_order_id = Client_order_id.Generator.next config.generator
+    ; symbol = params.target_symbol
+    ; participant = Context.participant context
+    ; side
+    ; price
+    ; size = Size.of_int size
+    ; time_in_force = params.entry_time_in_force
+    }
+  in
+  Deferred.ignore_m (Context.submit context request)
+;;
+
+(* Fold one of our own fills into the running position and P&L. Only fills we
+   are a party to move the books, and self-trade prevention means we are at
+   most one side. Buys add cost, sells add proceeds, so realized P&L at the
+   end is [proceeds_cents - cost_cents]. *)
+let apply_pump_fill
+  context
+  (params : Config.pump_and_dump_params)
+  (fill : Fill.t)
+  =
+  let me = Context.participant context in
+  let our_side =
+    if Participant.equal fill.aggressor_participant me
+    then Some fill.aggressor_side
+    else if Participant.equal fill.resting_participant me
+    then Some (Side.flip fill.aggressor_side)
+    else None
+  in
+  match our_side with
+  | None -> ()
+  | Some side ->
+    let qty = Size.to_int fill.size in
+    let notional = Price.to_int_cents fill.price * qty in
+    params.position <- params.position + (Side.sign side * qty);
+    (match side with
+     | Side.Buy -> params.cost_cents <- params.cost_cents + notional
+     | Sell -> params.proceeds_cents <- params.proceeds_cents + notional)
+;;
+
+(* One tick of the pump-and-dump state machine. [Accumulate] fires buy clips
+   until the observed mid has risen [pump_target_pct] off the anchor (or the
+   [give_up_ticks] budget runs out), then [Distribute] unwinds the inventory
+   with sell clips until flat, then [Done]. *)
+let pump_and_dump_tick
+  (config : Config.t)
+  context
+  (params : Config.pump_and_dump_params)
+  =
+  match params.phase with
+  | Done -> Deferred.unit
+  | Accumulate ->
+    params.ticks_in_phase <- params.ticks_in_phase + 1;
+    let target_reached =
+      match
+        params.anchor_cents, observed_mid config params.target_symbol
+      with
+      | Some anchor, Some mid ->
+        let rise_cents = Float.of_int (mid - anchor) in
+        let threshold_cents =
+          Percent.apply params.pump_target_pct (Float.of_int anchor)
+        in
+        Float.( >= ) rise_cents threshold_cents
+      | _, _ -> false
+    in
+    if target_reached || params.ticks_in_phase >= params.give_up_ticks
+    then (
+      params.phase <- Distribute;
+      params.ticks_in_phase <- 0;
+      Deferred.unit)
+    else (
+      let room = params.max_inventory - params.position in
+      let size = Int.min params.clip_size room in
+      if size <= 0
+      then Deferred.unit
+      else submit_clip config context params ~side:Side.Buy ~size)
+  | Distribute ->
+    if params.position <= 0
+    then (
+      params.phase <- Done;
+      Deferred.unit)
+    else (
+      let size = Int.min params.clip_size params.position in
+      submit_clip config context params ~side:Side.Sell ~size)
+;;
+
 let on_start (_config : Config.t) _context = Deferred.unit
 
 let on_tick (config : Config.t) context =
   match config.behavior with
   | Resource_exhaustion params ->
     resource_exhaustion_burst config context params
+  | Pump_and_dump params -> pump_and_dump_tick config context params
 ;;
 
-let on_event (config : Config.t) _context (event : Exchange_event.t) =
-  match event with
-  | Best_bid_offer_update { symbol; bbo } ->
-    Hashtbl.set config.bbo_cache ~key:symbol ~data:bbo;
-    Deferred.unit
-  | Order_accept _ | Fill _ | Order_cancel _ | Order_reject _
-  | Cancel_reject _ | Trade_report _ ->
-    Deferred.unit
+(* Cache every BBO for price reference. The pump-and-dump additionally
+   anchors its price target on the first two-sided market it sees and tracks
+   its own fills; the resource-exhaustion flood ignores everything but the
+   cache. *)
+let on_event (config : Config.t) context (event : Exchange_event.t) =
+  (match event with
+   | Best_bid_offer_update { symbol; bbo } ->
+     Hashtbl.set config.bbo_cache ~key:symbol ~data:bbo
+   | Order_accept _ | Fill _ | Order_cancel _ | Order_reject _
+   | Cancel_reject _ | Trade_report _ ->
+     ());
+  (match config.behavior with
+   | Resource_exhaustion _ -> ()
+   | Pump_and_dump params ->
+     (match event with
+      | Best_bid_offer_update { symbol; bbo } ->
+        if Symbol.equal symbol params.target_symbol
+           && Option.is_none params.anchor_cents
+        then (
+          match observed_mid_of_bbo bbo with
+          | Some mid -> params.anchor_cents <- Some mid
+          | None -> ())
+      | Fill fill ->
+        if Symbol.equal fill.symbol params.target_symbol
+        then apply_pump_fill context params fill
+      | Order_accept _ | Order_cancel _ | Order_reject _ | Cancel_reject _
+      | Trade_report _ ->
+        ()));
+  Deferred.unit
 ;;

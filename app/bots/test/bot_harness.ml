@@ -71,9 +71,29 @@ let make_recording_bot
   bot, submitted, cancelled
 ;;
 
-let print_submitted (submitted : Order.Request.t list ref) =
-  let recent = List.rev !submitted in
-  List.iter recent ~f:(fun req ->
+(* Drive [bot] through [ticks] sequential [on_tick] calls, the way
+   {!Bot_runtime.start}'s clock loop would -- but synchronously, since that
+   loop never returns and so is unusable in an expect test. Every
+   clock-driven bot (noise trader, spammer, cancel storm, momentum) shares
+   this; the per-file [run_ticks] copies it replaced differed only in which
+   module's [on_tick] they named, which the runtime already closes over. *)
+let drive_ticks bot ~ticks =
+  Deferred.List.iter ~how:`Sequential (List.init ticks ~f:Fn.id) ~f:(fun _ ->
+    Bot_runtime.For_testing.manual_tick bot)
+;;
+
+(* Feed a sequence of events to [bot]'s [on_event], in order. Bots primed
+   with a run of trades, or replayed [Order_accept]s for a seeded ladder,
+   share this loop; only the events they build differ, so that stays in each
+   test. *)
+let feed_events bot events =
+  Deferred.List.iter ~how:`Sequential events ~f:(Bot_runtime.feed_event bot)
+;;
+
+(* Print a list of requests, one per line: [SIDE SYMBOL size@price tif]. The
+   building block for the printers below. *)
+let print_requests (requests : Order.Request.t list) =
+  List.iter requests ~f:(fun req ->
     printf
       !"%{Side} %{Symbol} %d@%{Price#dollar} %{Time_in_force}\n"
       req.side
@@ -81,6 +101,28 @@ let print_submitted (submitted : Order.Request.t list ref) =
       (Size.to_int req.size)
       req.price
       req.time_in_force)
+;;
+
+(* Print what a bot submitted, oldest first -- the order it fired the orders.
+   Right for one-order-per-tick strategies where submission order is the
+   signal (noise trader, momentum trader, spammer bursts). *)
+let print_submitted (submitted : Order.Request.t list ref) =
+  print_requests (List.rev !submitted)
+;;
+
+(* Print a submitted ladder sorted by side then price rather than in
+   submission order. A market maker seeds its two-sided ladder with a
+   parallel [Deferred.List.iter] over levels, so the order the buys and sells
+   land in [submitted] is unspecified; sorting makes the quoted ladder
+   deterministic and readable (all bids low-to-high, then all asks
+   low-to-high). *)
+let print_ladder (submitted : Order.Request.t list ref) =
+  !submitted
+  |> List.sort ~compare:(fun (a : Order.Request.t) (b : Order.Request.t) ->
+    [%compare: Side.t * int]
+      (a.side, Price.to_int_cents a.price)
+      (b.side, Price.to_int_cents b.price))
+  |> print_requests
 ;;
 
 (* Like {!print_submitted} but also shows the client order id and symbol, for
@@ -103,7 +145,9 @@ let print_orders (submitted : Order.Request.t list ref) =
 let best_bid_cents = 14990
 let best_ask_cents = 15010
 
-let feed_fixed_bbo bot =
+(* Feed the bot a two-sided BBO at a chosen mid, so a test can move the
+   market and watch a price-reactive bot respond. *)
+let feed_bbo bot ~bid_cents ~ask_cents =
   Bot_runtime.feed_event
     bot
     (Best_bid_offer_update
@@ -111,15 +155,43 @@ let feed_fixed_bbo bot =
        ; bbo =
            { bid =
                Some
-                 { price = Price.of_int_cents best_bid_cents
+                 { price = Price.of_int_cents bid_cents
                  ; size = Size.of_int 100
                  }
            ; ask =
                Some
-                 { price = Price.of_int_cents best_ask_cents
+                 { price = Price.of_int_cents ask_cents
                  ; size = Size.of_int 100
                  }
            }
+       })
+;;
+
+(* A fixed two-sided market to prime a bot's BBO cache before we tick it, so
+   its price choices react to a book rather than only the fundamental. *)
+let feed_fixed_bbo bot =
+  feed_bbo bot ~bid_cents:best_bid_cents ~ask_cents:best_ask_cents
+;;
+
+(* Feed back a fill in which our bot ([alice]) is the aggressor on [side], so
+   a bot that tracks its own position and P&L off the fill stream advances
+   exactly as a real fill would drive it. The resting side is some other
+   participant. *)
+let feed_self_fill bot ~side ~price_cents ~size =
+  Bot_runtime.feed_event
+    bot
+    (Fill
+       { fill_id = 0
+       ; symbol = aapl
+       ; price = Price.of_int_cents price_cents
+       ; size = Size.of_int size
+       ; aggressor_order_id = Order_id.For_testing.of_int 1
+       ; aggressor_client_order_id = Client_order_id.of_int 1
+       ; aggressor_participant = alice
+       ; aggressor_side = side
+       ; resting_order_id = Order_id.For_testing.of_int 2
+       ; resting_client_order_id = Client_order_id.of_int 2
+       ; resting_participant = Participant.of_string "counterparty"
        })
 ;;
 

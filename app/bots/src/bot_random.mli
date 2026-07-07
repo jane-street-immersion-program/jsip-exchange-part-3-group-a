@@ -19,6 +19,10 @@ type 'a distribution = ('a * Percent.t) list
 (** [does_occur rng chance] is [true] with probability [chance]. *)
 val does_occur : Splittable_random.t -> Percent.t -> bool
 
+(** [int_inclusive rng ~lo ~hi] draws an integer uniformly from the closed
+    interval [[lo, hi]] -- both endpoints included. *)
+val int_inclusive : Splittable_random.t -> lo:int -> hi:int -> int
+
 (** Pick one element of [choices] uniformly at random. Raises if [choices] is
     empty. *)
 val uniform_exn : Splittable_random.t -> 'a list -> 'a
